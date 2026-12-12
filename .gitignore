@@ -1,0 +1,16 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.DS_Store
+node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/playwright-report/
+frontend/test-results/
+backend/staticfiles/
+coverage/
+*.log
+Full_Stack_Developer_Practical_Interview_Assignment.pdf
+docs/environment-preparation.md

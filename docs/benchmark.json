@@ -1,0 +1,74 @@
+{
+  "host": "macOS-26.5.1-arm64-arm-64bit",
+  "tasks": 100000,
+  "employees": 1000,
+  "clients": 20,
+  "warmup_seconds": 30,
+  "measured_seconds": 60,
+  "cold_requests": {
+    "list": {
+      "ms": 566.54,
+      "error": null
+    },
+    "filter": {
+      "ms": 5.34,
+      "error": null
+    },
+    "search": {
+      "ms": 24.73,
+      "error": null
+    },
+    "summary": {
+      "ms": 13.6,
+      "error": null
+    },
+    "short_search": {
+      "ms": 4.21,
+      "error": null
+    }
+  },
+  "latency": {
+    "list": {
+      "requests": 2989,
+      "p50_ms": 62.61,
+      "p95_ms": 90.45,
+      "max_ms": 214.86
+    },
+    "next_page": {
+      "requests": 2989,
+      "p50_ms": 62.99,
+      "p95_ms": 93.63,
+      "max_ms": 230.33
+    },
+    "filter": {
+      "requests": 2986,
+      "p50_ms": 62.07,
+      "p95_ms": 89.38,
+      "max_ms": 188.77
+    },
+    "search": {
+      "requests": 2986,
+      "p50_ms": 73.53,
+      "p95_ms": 104.97,
+      "max_ms": 230.3
+    },
+    "summary": {
+      "requests": 2985,
+      "p50_ms": 65.76,
+      "p95_ms": 95.16,
+      "max_ms": 215.1
+    },
+    "short_search": {
+      "requests": 2987,
+      "p50_ms": 61.95,
+      "p95_ms": 90.29,
+      "max_ms": 183.94
+    }
+  },
+  "errors": [],
+  "query_plans": {
+    "first_page": "Limit  (cost=0.58..2.37 rows=25 width=159) (actual time=0.019..0.041 rows=25 loops=1)\n  Buffers: shared hit=79\n  ->  Nested Loop  (cost=0.58..7154.16 rows=100000 width=159) (actual time=0.018..0.039 rows=25 loops=1)\n        Buffers: shared hit=79\n        ->  Index Scan Backward using tasks_task_pkey on tasks_task  (cost=0.29..4362.29 rows=100000 width=110) (actual time=0.006..0.008 rows=25 loops=1)\n              Buffers: shared hit=4\n        ->  Memoize  (cost=0.29..0.30 rows=1 width=49) (actual time=0.001..0.001 rows=1 loops=25)\n              Cache Key: tasks_task.assigned_to_id\n              Cache Mode: logical\n              Hits: 0  Misses: 25  Evictions: 0  Overflows: 0  Memory Usage: 4kB\n              Buffers: shared hit=75\n              ->  Index Scan using tasks_employee_pkey on tasks_employee  (cost=0.28..0.29 rows=1 width=49) (actual time=0.001..0.001 rows=1 loops=25)\n                    Index Cond: (id = tasks_task.assigned_to_id)\n                    Buffers: shared hit=75\nPlanning:\n  Buffers: shared hit=133\nPlanning Time: 0.429 ms\nExecution Time: 0.075 ms",
+    "search": "Limit  (cost=0.29..120.64 rows=25 width=110) (actual time=17.788..17.798 rows=25 loops=1)\n  Buffers: shared hit=1316\n  ->  Index Scan Backward using tasks_task_pkey on tasks_task  (cost=0.29..4862.29 rows=1010 width=110) (actual time=17.787..17.795 rows=25 loops=1)\n        Filter: (upper((title)::text) ~~ '%INVOICE 042%'::text)\n        Rows Removed by Filter: 57000\n        Buffers: shared hit=1316\nPlanning:\n  Buffers: shared hit=10 dirtied=1\nPlanning Time: 0.087 ms\nExecution Time: 17.812 ms",
+    "assignee_status": "Limit  (cost=0.42..301.91 rows=25 width=110) (actual time=0.014..0.055 rows=25 loops=1)\n  Buffers: shared hit=80\n  ->  Index Scan using task_assignee_cursor on tasks_task  (cost=0.42..398.39 rows=33 width=110) (actual time=0.013..0.053 rows=25 loops=1)\n        Index Cond: (assigned_to_id = 1)\n        Filter: ((status)::text = 'Pending'::text)\n        Rows Removed by Filter: 49\n        Buffers: shared hit=80\nPlanning:\n  Buffers: shared hit=5\nPlanning Time: 0.044 ms\nExecution Time: 0.061 ms"
+  }
+}

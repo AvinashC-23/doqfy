@@ -1,0 +1,136 @@
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">THE PEOPLE BEHIND THE PROGRESS</div>
+    <h1>Your team</h1>
+    <p class="muted">Manage the people your work belongs to.</p>
+  </div>
+</div>
+<div class="people-layout">
+  <section class="card">
+    <div class="filter-bar">
+      <mat-form-field appearance="outline" class="search-field"
+        ><mat-label>Search employees</mat-label
+        ><input matInput [formControl]="search" placeholder="Name or email"
+      /></mat-form-field>
+    </div>
+    @if (error()) {
+      <div class="notice error" role="alert">
+        {{ error() }}<button mat-button (click)="move(null)">Refresh list</button>
+      </div>
+    }
+    <div class="table-region" role="region" tabindex="0" aria-label="Employees">
+      <table>
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Email</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (busy()) {
+            <tr>
+              <td colspan="3"><div class="loading" role="status">Loading employees…</div></td>
+            </tr>
+          } @else if (!error()) {
+            @for (person of page()?.results ?? []; track person.id) {
+              <tr>
+                <td>
+                  <span class="person-name"
+                    ><span class="avatar small">{{ person.name.slice(0, 1) }}</span
+                    >{{ person.name }}</span
+                  >
+                </td>
+                <td>{{ person.email }}</td>
+                <td>
+                  <button
+                    mat-button
+                    [disabled]="saving()"
+                    (click)="edit(person)"
+                    [attr.aria-label]="'Edit ' + person.name"
+                  >
+                    Edit</button
+                  ><button
+                    mat-button
+                    [disabled]="deleting()"
+                    (click)="remove(person)"
+                    [attr.aria-label]="'Delete ' + person.name"
+                  >
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="3">
+                  <div class="empty-state">
+                    <h3>No employees found</h3>
+                    <p>Add an employee or try another search.</p>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <span>{{ page()?.results?.length ?? 0 }} employees</span>
+      <div>
+        <button
+          mat-button
+          [disabled]="!page()?.previous || busy()"
+          (click)="move(page()?.previous ?? null)"
+        >
+          Previous</button
+        ><button
+          mat-button
+          [disabled]="!page()?.next || busy()"
+          (click)="move(page()?.next ?? null)"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  </section>
+  <section class="card employee-editor">
+    <h2>{{ selected() ? 'Edit employee' : 'Add an employee' }}</h2>
+    <p class="muted">A clear owner for every task.</p>
+    @if (formError()) {
+      <div role="alert" class="notice error">
+        {{ formError() }}
+        @if (uncertain()) {
+          <button mat-button type="button" (click)="move(null)">Check saved employees</button>
+        }
+      </div>
+    }
+    @if (saved()) {
+      <p role="status" class="notice success">{{ saved() }}</p>
+    }
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <mat-form-field appearance="outline"
+        ><mat-label>Full name</mat-label
+        ><input id="employee-name" matInput formControlName="name" maxlength="120" /><mat-error>{{
+          fieldErrors()['name'] || 'Enter a name with 1–120 characters.'
+        }}</mat-error></mat-form-field
+      ><mat-form-field appearance="outline"
+        ><mat-label>Email address</mat-label
+        ><input matInput formControlName="email" type="email" maxlength="254" /><mat-error>{{
+          fieldErrors()['email'] || 'Enter a valid email address.'
+        }}</mat-error></mat-form-field
+      >
+      <p class="form-note">
+        Creating an employee does not create login access. An administrator must create and link
+        their account.
+      </p>
+      <div class="form-actions">
+        @if (selected()) {
+          <button mat-button type="button" [disabled]="saving()" (click)="reset()">Cancel</button>
+        }
+        <button mat-flat-button type="submit" [disabled]="saving()">
+          {{ saving() ? 'Saving…' : selected() ? 'Save changes' : 'Add employee' }}
+        </button>
+      </div>
+    </form>
+  </section>
+</div>
