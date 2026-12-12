@@ -543,14 +543,28 @@ test.describe('Employee onboarding', () => {
       await expect(page.getByRole('link', { name: 'Tasks', exact: true })).toHaveCount(0);
       await page.goto('/tasks');
       await expect(page).toHaveURL(/change-password/);
-      const newPassword = `Private-onboarding-${Date.now()}!`;
+      // Keep the valid password independent of the account's personal details.
+      const newPassword = 'Cedar!Orbit7-River#Quartz2';
       await page.getByLabel('Current password', { exact: true }).fill(temporary);
-      await page.getByLabel('New password', { exact: true }).fill(newPassword);
+      await page.getByLabel('New password', { exact: true }).fill(email);
       await page.getByLabel('Confirm new password', { exact: true }).fill('does-not-match');
       await page.getByRole('button', { name: 'Save password', exact: true }).click();
       await expect(page.getByText('New passwords do not match.')).toBeVisible();
-      await page.getByLabel('Confirm new password', { exact: true }).fill(newPassword);
+      await page.getByLabel('Confirm new password', { exact: true }).fill(email);
       await page.getByRole('button', { name: 'Save password', exact: true }).click();
+      await expect(page.getByRole('alert')).toContainText(
+        'The password is too similar to the email address.',
+      );
+      await expect(page).toHaveURL(/change-password/);
+      await page.getByLabel('New password', { exact: true }).fill(newPassword);
+      await page.getByLabel('Confirm new password', { exact: true }).fill(newPassword);
+      const passwordChanged = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/api/auth/change-password/') &&
+          response.request().method() === 'POST',
+      );
+      await page.getByRole('button', { name: 'Save password', exact: true }).click();
+      expect((await passwordChanged).status()).toBe(204);
       await expect(
         page.getByText('Password changed. Sign in with your new password.'),
       ).toBeVisible();
