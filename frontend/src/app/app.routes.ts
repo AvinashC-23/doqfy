@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, managerGuard } from './core/auth/auth.guard';
+import { unsavedChangesGuard } from './core/unsaved-changes';
 
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./features/auth/login').then((m) => m.Login) },
@@ -15,16 +16,19 @@ export const routes: Routes = [
   },
   {
     path: 'tasks/new',
+    canDeactivate: [unsavedChangesGuard],
     canActivate: [authGuard, managerGuard],
     loadComponent: () => import('./features/tasks/task-form').then((m) => m.TaskForm),
   },
   {
     path: 'tasks/:id/edit',
+    canDeactivate: [unsavedChangesGuard],
     canActivate: [authGuard],
     loadComponent: () => import('./features/tasks/task-form').then((m) => m.TaskForm),
   },
   {
     path: 'employees',
+    canDeactivate: [unsavedChangesGuard],
     canActivate: [authGuard, managerGuard],
     loadComponent: () => import('./features/employees/employees').then((m) => m.Employees),
   },

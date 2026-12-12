@@ -1,8 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormControl,
+  FormGroupDirective,
   NonNullableFormBuilder,
   ReactiveFormsModule,
   Validators,
@@ -25,6 +33,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { errorMessage } from '../../shared/api-error';
 import { Employee, Page } from '../tasks/task.models';
 import { cursorFrom, EmployeeService } from './employee.service';
+import { UnsavedChanges } from '../../core/unsaved-changes';
 
 @Component({
   selector: 'app-employees',
@@ -35,7 +44,10 @@ import { cursorFrom, EmployeeService } from './employee.service';
 export class Employees {
   private api = inject(EmployeeService);
   private dialog = inject(MatDialog);
+  private destroyRef = inject(DestroyRef);
+  private unsaved = inject(UnsavedChanges);
   private reload = new Subject<string>();
+  private formDirective = viewChild(FormGroupDirective);
   readonly search = new FormControl('', { nonNullable: true });
   readonly page = signal<Page<Employee> | null>(null);
   readonly busy = signal(false);
@@ -51,6 +63,10 @@ export class Employees {
     name: ['', [Validators.required, Validators.maxLength(120), Validators.pattern(/\S/)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
   });
+  private markSaved = this.unsaved.track(
+    () => this.form.getRawValue(),
+    () => this.saving() || this.deleting(),
+  );
   constructor() {
     this.search.valueChanges
       .pipe(
@@ -82,9 +98,11 @@ export class Employees {
   move(url: string | null) {
     this.reload.next(cursorFrom(url));
   }
-  edit(person: Employee) {
+  async edit(person: Employee) {
+    if (!(await this.unsaved.confirmLeave()) || this.destroyRef.destroyed) return;
     this.selected.set(person.id);
-    this.form.setValue({ name: person.name, email: person.email });
+    this.formDirective()?.resetForm({ name: person.name, email: person.email });
+    this.markSaved();
     this.formError.set('');
     this.fieldErrors.set({});
     this.uncertain.set(false);
@@ -93,24 +111,31 @@ export class Employees {
   }
   reset() {
     this.selected.set(undefined);
-    this.form.reset();
+    this.formDirective()?.resetForm();
+    this.markSaved();
     this.formError.set('');
     this.fieldErrors.set({});
     this.uncertain.set(false);
     this.saved.set('');
   }
+  async cancel() {
+    if (await this.unsaved.confirmLeave()) this.reset();
+  }
   submit() {
-    if (this.saving()) return;
+    if (this.saving() || this.deleting()) return;
+    this.saved.set('');
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
     this.saving.set(true);
     this.formError.set('');
     this.fieldErrors.set({});
     this.uncertain.set(false);
-    this.saved.set('');
     this.api
       .save(this.form.getRawValue(), this.selected())
-      .pipe(finalize(() => this.saving.set(false)))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.saving.set(false)),
+      )
       .subscribe({
         next: () => {
           this.reset();

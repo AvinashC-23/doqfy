@@ -32,12 +32,26 @@
         <div>
           <strong>{{ user.name }}</strong><small>{{ user.role }}</small>
         </div>
-        <button mat-button (click)="auth.logout()" aria-label="Sign out">↗</button>
+        <button mat-button (click)="signOut()" aria-label="Sign out">↗</button>
       </div>
     </aside>
     <div class="main-area">
       <header class="topbar">
-        <span>Workspace <span class="slash">/</span> <strong>Task management</strong></span
+        <button
+          mat-button
+          (click)="navigation.back()"
+          [disabled]="!navigation.canGoBack() || unsaved.pending()"
+          aria-label="Go back"
+          [title]="
+            navigation.canGoBack()
+              ? 'Return to the previous screen'
+              : 'No previous workspace screen'
+          "
+        >
+          ← Back
+        </button>
+        <span class="workspace-breadcrumb"
+          >Workspace <span class="slash">/</span> <strong>Task management</strong></span
         ><span class="topbar-date"
           >{{ user.today }} <span class="live-dot"></span> Asia/Kolkata</span
         >
@@ -47,5 +61,10 @@
     </div>
   </div>
 } @else {
+  <div class="login-back">
+    <button mat-button disabled aria-label="Go back" title="Sign in to access workspace navigation">
+      ← Back
+    </button>
+  </div>
   <router-outlet />
 }

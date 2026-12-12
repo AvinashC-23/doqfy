@@ -45,14 +45,14 @@
                 <td>
                   <button
                     mat-button
-                    [disabled]="saving()"
+                    [disabled]="saving() || deleting()"
                     (click)="edit(person)"
                     [attr.aria-label]="'Edit ' + person.name"
                   >
                     Edit</button
                   ><button
                     mat-button
-                    [disabled]="deleting()"
+                    [disabled]="saving() || deleting()"
                     (click)="remove(person)"
                     [attr.aria-label]="'Delete ' + person.name"
                   >
@@ -107,7 +107,12 @@
     @if (saved()) {
       <p role="status" class="notice success">{{ saved() }}</p>
     }
-    <form [formGroup]="form" (ngSubmit)="submit()">
+    <form
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+      [attr.inert]="saving() || deleting() ? '' : null"
+      [attr.aria-busy]="saving() || deleting()"
+    >
       <mat-form-field appearance="outline"
         ><mat-label>Full name</mat-label
         ><input id="employee-name" matInput formControlName="name" maxlength="120" /><mat-error>{{
@@ -124,8 +129,8 @@
         their account.
       </p>
       <div class="form-actions">
-        @if (selected()) {
-          <button mat-button type="button" [disabled]="saving()" (click)="reset()">Cancel</button>
+        @if (selected() || form.dirty) {
+          <button mat-button type="button" [disabled]="saving()" (click)="cancel()">Cancel</button>
         }
         <button mat-flat-button type="submit" [disabled]="saving()">
           {{ saving() ? 'Saving…' : selected() ? 'Save changes' : 'Add employee' }}

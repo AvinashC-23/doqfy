@@ -19,7 +19,13 @@
   <div class="loading" role="status">Loading task…</div>
 } @else if (!unavailable()) {
   <div class="form-layout">
-    <form class="card editor-card" [formGroup]="form" (ngSubmit)="submit()">
+    <form
+      class="card editor-card"
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+      [attr.inert]="busy() ? '' : null"
+      [attr.aria-busy]="busy()"
+    >
       <div class="section-heading">
         <h2>Task details</h2>
         <p class="muted">Fields marked with an asterisk are required.</p>

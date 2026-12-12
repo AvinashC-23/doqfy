@@ -28,6 +28,12 @@ test('manager completes employee and task lifecycle; filters, summary and persis
   await page.getByLabel('Email address', { exact: true }).fill('interview-tester@example.test');
   await page.getByRole('button', { name: 'Add employee', exact: true }).click();
   await expect(page.getByText('Employee saved.', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Full name', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('Email address', { exact: true })).toHaveValue('');
+  await expect(page.locator('mat-error')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add employee', exact: true }).click();
+  await expect(page.locator('mat-error')).toHaveCount(2);
+  await expect(page.getByText('Employee saved.', { exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Tasks', exact: true }).click();
   await page.getByRole('link', { name: 'Create task' }).click();
   await page.getByRole('button', { name: 'Create task', exact: true }).click();
@@ -77,6 +83,191 @@ test('manager completes employee and task lifecycle; filters, summary and persis
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in to your workspace' })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('Back preserves saved employees and protects drafts, pending saves and editor replacement', async ({
+  page,
+}) => {
+  const token = await login(page);
+  const headers = { Authorization: `Bearer ${token}` };
+  const email = `navigation-${Date.now()}@example.test`;
+  let employeeId: number | undefined;
+  let finishSave = () => {};
+  const saveGate = new Promise<void>((resolve) => {
+    finishSave = resolve;
+  });
+  try {
+    await page.getByRole('link', { name: 'People', exact: true }).click();
+    await page.getByLabel('Full name', { exact: true }).fill('Navigation fixture');
+    await page.getByLabel('Email address', { exact: true }).fill(email);
+    await page.getByRole('button', { name: 'Go back', exact: true }).click();
+    await page.getByRole('button', { name: 'Stay and keep editing', exact: true }).click();
+    await expect(page).toHaveURL(/\/employees$/);
+    await expect(page.getByLabel('Full name', { exact: true })).toHaveValue('Navigation fixture');
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await page.getByRole('button', { name: 'Stay and keep editing', exact: true }).click();
+    await expect(page.getByLabel('Email address', { exact: true })).toHaveValue(email);
+
+    await page.route('**/api/employees/', async (route) => {
+      if (route.request().method() === 'POST') await saveGate;
+      await route.continue();
+    });
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/employees/') && response.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Add employee', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Go back', exact: true })).toBeDisabled();
+    await page.getByRole('link', { name: 'Tasks', exact: true }).click();
+    await expect(page.getByRole('dialog')).toContainText('Save in progress');
+    await page.getByRole('button', { name: 'Keep waiting', exact: true }).click();
+    await expect(page).toHaveURL(/\/employees$/);
+    finishSave();
+    employeeId = (await (await saved).json()).id;
+    await expect(page.getByText('Employee saved.', { exact: true })).toBeVisible();
+    await expect(page.locator('mat-error')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Go back', exact: true }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.getByRole('link', { name: 'People', exact: true }).click();
+    await expect(page.getByText(email, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Edit Navigation fixture', exact: true }).click();
+    await page.getByLabel('Full name', { exact: true }).fill('Unsaved rename');
+    await page.getByRole('button', { name: 'Edit Alice Chen', exact: true }).click();
+    await page.getByRole('button', { name: 'Stay and keep editing', exact: true }).click();
+    await expect(page.getByLabel('Full name', { exact: true })).toHaveValue('Unsaved rename');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Leave without saving', exact: true }).click();
+    await expect(page.getByLabel('Full name', { exact: true })).toHaveValue('');
+    await expect(page.locator('mat-error')).toHaveCount(0);
+    const employee = await page.request.get(`/api/employees/${employeeId}/`, { headers });
+    expect((await employee.json()).name).toBe('Navigation fixture');
+  } finally {
+    finishSave();
+    await page.unrouteAll({ behavior: 'wait' });
+    // Look up the owned fixture even when an assertion fails immediately after the save.
+    if (!employeeId) {
+      const found = await (
+        await page.request.get(`/api/employees/?search=${encodeURIComponent(email)}`, { headers })
+      ).json();
+      employeeId = found.results?.find((person: { email: string }) => person.email === email)?.id;
+    }
+    if (employeeId) await page.request.delete(`/api/employees/${employeeId}/`, { headers });
+  }
+});
+
+test('Back, browser history and refresh protect task drafts and retain list filters', async ({
+  page,
+}) => {
+  await login(page);
+  await page.getByRole('link', { name: 'Tasks', exact: true }).click();
+  await page.getByLabel('Search tasks', { exact: true }).fill('vendor');
+  await expect(page).toHaveURL(/search=vendor/);
+  const listUrl = page.url();
+  await page.getByRole('link', { name: 'Review vendor agreement', exact: true }).click();
+  await page.getByLabel('Description', { exact: true }).fill('Unsaved navigation draft');
+  const editUrl = page.url();
+  await page.evaluate(() => history.back());
+  await page.getByRole('button', { name: 'Stay and keep editing', exact: true }).click();
+  await expect(page).toHaveURL(editUrl);
+  await expect(page.getByLabel('Description', { exact: true })).toHaveValue(
+    'Unsaved navigation draft',
+  );
+
+  const refreshDialog = page.waitForEvent('dialog');
+  await page.evaluate(() => {
+    setTimeout(() => location.reload(), 0);
+  });
+  const dialog = await refreshDialog;
+  expect(dialog.type()).toBe('beforeunload');
+  await dialog.dismiss();
+  await expect(page).toHaveURL(editUrl);
+  await expect(page.getByLabel('Description', { exact: true })).toHaveValue(
+    'Unsaved navigation draft',
+  );
+
+  await page.getByRole('button', { name: 'Go back', exact: true }).click();
+  await page.getByRole('button', { name: 'Leave without saving', exact: true }).click();
+  await expect(page).toHaveURL(listUrl);
+  await expect(page.getByLabel('Search tasks', { exact: true })).toHaveValue('vendor');
+  await page.getByRole('link', { name: 'Create task' }).click();
+  await page.getByRole('combobox', { name: 'Assigned employee', exact: true }).click();
+  await page.getByRole('option', { name: 'Alice Chen', exact: true }).click();
+  await page.getByRole('link', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Stay and keep editing', exact: true }).click();
+  await expect(
+    page.getByRole('combobox', { name: 'Assigned employee', exact: true }),
+  ).toContainText('Alice Chen');
+  await page.getByRole('link', { name: 'Tasks', exact: true }).click();
+  await page.getByRole('button', { name: 'Leave without saving', exact: true }).click();
+  await expect(page).toHaveURL(/\/tasks$/);
+});
+
+test('Back has a safe direct-load fallback and stays visible when scrolling on mobile', async ({
+  page,
+  context,
+}) => {
+  await login(page);
+  const direct = await context.newPage();
+  await direct.setViewportSize({ width: 360, height: 740 });
+  await direct.goto('/tasks/new');
+  await expect(direct.getByRole('heading', { name: 'Create a task', exact: true })).toBeVisible();
+  await direct.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const back = direct.getByRole('button', { name: 'Go back', exact: true });
+  await expect(back).toBeInViewport();
+  await direct.screenshot({ path: 'test-results/back-mobile.png' });
+  await back.click();
+  await expect(direct).toHaveURL(/\/tasks$/);
+  await back.click();
+  await expect(direct).toHaveURL(/\/dashboard$/);
+  await expect(back).toBeDisabled();
+  await direct.getByRole('link', { name: 'Tasks', exact: true }).click();
+  await direct.getByRole('link', { name: 'Overview', exact: true }).click();
+  await direct.reload();
+  await direct.getByRole('button', { name: 'Go back', exact: true }).click();
+  await expect(direct).toHaveURL(/\/tasks$/);
+  await direct.close();
+});
+
+test('finishing a task save closes a navigation warning and reaches the saved task', async ({
+  page,
+}) => {
+  const token = await login(page);
+  const headers = { Authorization: `Bearer ${token}` };
+  const title = `Pending-save navigation ${Date.now()}`;
+  let taskId: number | undefined;
+  let finishSave = () => {};
+  const saveGate = new Promise<void>((resolve) => {
+    finishSave = resolve;
+  });
+  try {
+    await page.getByRole('link', { name: 'Tasks', exact: true }).click();
+    await page.getByRole('link', { name: 'Create task' }).click();
+    await page.getByLabel('Task title', { exact: true }).fill(title);
+    await page.getByRole('combobox', { name: 'Assigned employee', exact: true }).click();
+    await page.getByRole('option', { name: 'Alice Chen', exact: true }).click();
+    const today = (await page.locator('.topbar-date').textContent())!.trim().slice(0, 10);
+    await page.getByLabel('Due date', { exact: true }).fill(today);
+    await page.route('**/api/tasks/', async (route) => {
+      if (route.request().method() === 'POST') await saveGate;
+      await route.continue();
+    });
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/tasks/') && response.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Create task', exact: true }).click();
+    await page.getByRole('link', { name: 'People', exact: true }).click();
+    await expect(page.getByRole('dialog')).toContainText('Save in progress');
+    finishSave();
+    taskId = (await (await saved).json()).id;
+    await expect(page).toHaveURL(/\/tasks$/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+  } finally {
+    finishSave();
+    await page.unrouteAll({ behavior: 'wait' });
+    if (taskId) await page.request.delete(`/api/tasks/${taskId}/`, { headers });
+  }
 });
 
 test('employee scope, mobile layout and direct-route protection', async ({ page }) => {

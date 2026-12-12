@@ -2,7 +2,17 @@
 
 Verified on 12 December 2026 with PostgreSQL 15, Python 3.12, Node 26, and Brave on an Apple M2 Mac. The commands in the README reproduce the automated checks. GitHub Actions repeats the suite on Linux; its run status is the source of truth for hosted CI.
 
-## Final local results
+## Employee form and navigation repair
+
+The follow-up repair on 12 December 2026 passes 12 Angular tests and 11 production browser journeys in Brave, plus ESLint, Prettier and the Docker production build. The API and database schema are unchanged; the backend results below belong to the initial release verification.
+
+The employee regression test first reproduced two visible field errors after one successful save. Resetting `FormGroupDirective` now clears its submitted state as well as the field values. A subsequent empty submission still displays validation errors and removes the previous success message. The original lifecycle test checked the success notice but omitted the empty form's error state; it now asserts both.
+
+Navigation checks cover saved-employee persistence, staying with a draft, explicitly discarding edits, employee-editor replacement, sign-out cancellation, browser Back cancellation, refresh cancellation, returning to task-list filters, assignee-only changes, direct-load fallbacks, and a Back button visible while scrolling at 360px. In-flight writes prevent leaving the editor. A separate regression first reproduced a successful task save being blocked by an open navigation warning; the saved task now appears and the warning closes.
+
+Drafts are held in memory until saved or deliberately discarded; this is not draft persistence across a confirmed refresh or browser termination. Back is disabled on sign-in and at the workspace history boundary. Directly opened detail pages fall back to their list, then the overview. Review and simplification were performed sequentially, limited to the repair files; no new dependencies were added.
+
+## Initial release results
 
 | Check | Observed result |
 |---|---|

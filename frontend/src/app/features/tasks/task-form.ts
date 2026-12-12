@@ -13,6 +13,7 @@ import { EmployeePicker } from '../../shared/employee-picker';
 import { errorMessage } from '../../shared/api-error';
 import { PRIORITIES, Priority, STATUSES, Status, TaskInput } from './task.models';
 import { TaskService } from './task.service';
+import { UnsavedChanges } from '../../core/unsaved-changes';
 
 @Component({
   selector: 'app-task-form',
@@ -75,6 +76,10 @@ export class TaskForm {
       ],
     }),
   });
+  private markSaved = inject(UnsavedChanges).track(
+    () => this.form.getRawValue(),
+    () => this.busy(),
+  );
   constructor() {
     if (this.id)
       this.api
@@ -85,6 +90,7 @@ export class TaskForm {
             this.originalDate = task.due_date;
             this.assigneeName.set(task.assigned_to_name);
             this.form.patchValue(task);
+            this.markSaved();
             this.loading.set(false);
           },
           error: (e: unknown) => {
@@ -120,7 +126,11 @@ export class TaskForm {
         finalize(() => this.busy.set(false)),
       )
       .subscribe({
-        next: () => void this.router.navigateByUrl('/tasks'),
+        next: () => {
+          this.markSaved();
+          this.busy.set(false);
+          void this.router.navigateByUrl('/tasks');
+        },
         error: (e: unknown) => {
           this.error.set(errorMessage(e, true));
           this.uncertain.set(e instanceof HttpErrorResponse && (e.status === 0 || e.status >= 500));
