@@ -29,6 +29,11 @@ import { errorMessage } from '../../shared/api-error';
         <span class="eyebrow">WELCOME BACK</span>
         <h2>Sign in to your workspace</h2>
         <p class="muted">Pick up where your team left off.</p>
+        @if (passwordChanged) {
+          <p class="notice success" role="status">
+            Password changed. Sign in with your new password.
+          </p>
+        }
         @if (auth.logoutUnconfirmed()) {
           <div class="notice error" role="alert">
             Local data cleared. Server sign-out could not be confirmed. Reloading may restore your
@@ -76,6 +81,7 @@ export class Login {
   readonly auth = inject(AuthService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  readonly passwordChanged = this.route.snapshot.queryParamMap.has('passwordChanged');
   readonly form = inject(NonNullableFormBuilder).group({
     username: ['', Validators.required],
     password: ['', Validators.required],

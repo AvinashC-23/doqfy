@@ -749,8 +749,19 @@ mat-form-field {
 }
 .employee-picker {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 15px;
+}
+.login-status {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+}
+.login-details {
+  overflow-wrap: anywhere;
+}
+.password-editor {
+  max-width: 560px;
 }
 .picker-paging {
   grid-column: 1/-1;
@@ -938,7 +949,8 @@ mat-form-field {
     display: none;
   }
   .sidebar nav {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     order: 3;
     width: 100%;
     gap: 6px;

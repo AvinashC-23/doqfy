@@ -6,6 +6,7 @@ All paths end in `/`. Send JSON and `Authorization: Bearer <access>` for protect
 |---|---|---|
 | `/api/employees/` | GET, POST | Manager: all; employee: GET own profile only |
 | `/api/employees/{id}/` | GET, PUT, PATCH, DELETE | Manager: all; employee: GET own profile only |
+| `/api/employees/{id}/account/` | POST | Manager: create login for an unlinked profile |
 | `/api/tasks/` | GET, POST | Manager: all; employee: GET own tasks |
 | `/api/tasks/{id}/` | GET, PUT, PATCH, DELETE | Manager: all; employee: GET/PUT/PATCH own tasks, no reassignment |
 | `/api/tasks/summary/` | GET | Counts for all records visible to the caller |
@@ -13,7 +14,8 @@ All paths end in `/`. Send JSON and `Authorization: Bearer <access>` for protect
 | `/api/auth/login/` | POST | `username`, `password`; requires CSRF |
 | `/api/auth/refresh/` | POST | Refresh cookie + CSRF; returns access token |
 | `/api/auth/logout/` | POST | Refresh cookie + CSRF; 204, idempotent |
-| `/api/auth/me/` | GET | User ID/name, role, employee ID, workspace date |
+| `/api/auth/me/` | GET | User ID/name, role, employee ID, workspace date, `must_change_password` |
+| `/api/auth/change-password/` | POST | Bearer token; current/new passwords; 204 |
 | `/api/health/` | GET | Minimal 200/503 availability |
 
 A manager task creation request:
@@ -34,3 +36,17 @@ Filters combine with AND. Title search is case-insensitive substring matching. T
 Field errors are keyed by field, for example `{"due_date":["Due date cannot be in the past."]}`. Non-field errors use `detail`. Missing/expired credentials return 401; prohibited actions return 403; hidden/missing resources return 404; employee deletion conflicts return 409; login throttling returns 429. Unexpected server failures return 500 with a request ID and no traceback. The Nginx gateway returns JSON 503 when the API cannot be reached.
 
 An employee may send `PATCH /api/tasks/{id}/` with `{"status":"Completed"}`. A full PUT must include title, description, assigned_to, priority, status, and due_date. Assignments are always mandatory, including for completed tasks.
+
+## Employee logins and password changes
+
+`POST /api/employees/` accepts `name` and `email` and atomically creates the profile and an unprivileged account. A successful response is HTTP 201 with `Cache-Control: no-store`:
+
+```json
+{"id":42,"name":"Example Employee","email":"example@example.test","login_username":"employee-42","account":{"username":"employee-42","temporary_password":"<generated-once>"}}
+```
+
+Ordinary employee responses include `login_username` (null for an unlinked profile) but never a password. The manager can `POST /api/employees/{id}/account/` with no body to provision an existing unlinked profile; 201 returns `username` and `temporary_password`. An already linked account returns 409. Concurrent requests create only one login. These endpoints cannot grant staff, administrator or manager privileges.
+
+Until the temporary password is replaced, the session reports `must_change_password: true` and employee/task APIs return 403. Login, session inspection, logout and password change remain available. Send `POST /api/auth/change-password/` with `{"current_password":"<current>","new_password":"<new>"}` and the access token. Validation checks the current password, a different replacement, 12–128 characters and Django password validators; errors return 400 by field. Success clears the refresh cookie and invalidates all earlier access/refresh tokens; sign in again. The endpoint is throttled to 20 attempts per minute per user (429). Cookies alone cannot authorize password changes.
+
+Username is stable when the profile is edited. Employee email is a contact/lookup field, not a login identifier. Profile deletion disables an ordinary linked account after checking task constraints; privileged accounts remain active. Lost credentials require an administrator reset; no email invitation or self-service recovery is implemented.

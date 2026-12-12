@@ -43,9 +43,11 @@ test('manager completes employee and task lifecycle; filters, summary and persis
     .getByLabel('Description', { exact: true })
     .fill('Verify end-to-end ownership and validation.');
   await page.getByRole('combobox', { name: 'Assigned employee', exact: true }).click();
-  await page.getByRole('option', { name: 'Interview Tester', exact: true }).click();
+  await page.getByRole('option', { name: 'Interview Tester' }).click();
   const today = await page.locator('.topbar-date').textContent();
-  await page.getByLabel('Due date', { exact: true }).fill(today!.trim().slice(0, 10));
+  await page
+    .getByRole('textbox', { name: 'Due date', exact: true })
+    .fill(today!.trim().slice(0, 10));
   await page.getByRole('button', { name: 'Create task', exact: true }).click();
   await expect(
     page.getByRole('link', { name: 'Interview acceptance task', exact: true }),
@@ -191,12 +193,12 @@ test('Back, browser history and refresh protect task drafts and retain list filt
   await expect(page.getByLabel('Search tasks', { exact: true })).toHaveValue('vendor');
   await page.getByRole('link', { name: 'Create task' }).click();
   await page.getByRole('combobox', { name: 'Assigned employee', exact: true }).click();
-  await page.getByRole('option', { name: 'Alice Chen', exact: true }).click();
+  await page.getByRole('option', { name: 'Alice Chen' }).click();
   await page.getByRole('link', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: 'Stay and keep editing', exact: true }).click();
-  await expect(
-    page.getByRole('combobox', { name: 'Assigned employee', exact: true }),
-  ).toContainText('Alice Chen');
+  await expect(page.getByRole('combobox', { name: 'Assigned employee', exact: true })).toHaveValue(
+    'Alice Chen',
+  );
   await page.getByRole('link', { name: 'Tasks', exact: true }).click();
   await page.getByRole('button', { name: 'Leave without saving', exact: true }).click();
   await expect(page).toHaveURL(/\/tasks$/);
@@ -244,9 +246,9 @@ test('finishing a task save closes a navigation warning and reaches the saved ta
     await page.getByRole('link', { name: 'Create task' }).click();
     await page.getByLabel('Task title', { exact: true }).fill(title);
     await page.getByRole('combobox', { name: 'Assigned employee', exact: true }).click();
-    await page.getByRole('option', { name: 'Alice Chen', exact: true }).click();
+    await page.getByRole('option', { name: 'Alice Chen' }).click();
     const today = (await page.locator('.topbar-date').textContent())!.trim().slice(0, 10);
-    await page.getByLabel('Due date', { exact: true }).fill(today);
+    await page.getByRole('textbox', { name: 'Due date', exact: true }).fill(today);
     await page.route('**/api/tasks/', async (route) => {
       if (route.request().method() === 'POST') await saveGate;
       await route.continue();
@@ -298,9 +300,11 @@ test('uncertain task write keeps data and offers verification without automatic 
   await page.goto('/tasks/new');
   await page.getByLabel('Task title', { exact: true }).fill('Retain this input');
   await page.getByRole('combobox', { name: 'Assigned employee', exact: true }).click();
-  await page.getByRole('option', { name: 'Alice Chen', exact: true }).click();
+  await page.getByRole('option', { name: 'Alice Chen' }).click();
   const today = await page.locator('.topbar-date').textContent();
-  await page.getByLabel('Due date', { exact: true }).fill(today!.trim().slice(0, 10));
+  await page
+    .getByRole('textbox', { name: 'Due date', exact: true })
+    .fill(today!.trim().slice(0, 10));
   let writes = 0;
   let savedId = 0;
   await page.route('**/api/tasks/', async (route) => {
@@ -389,7 +393,7 @@ test('combined filters and cursor navigation work beyond the first page', async 
     await expect(page.locator('tbody tr')).toHaveCount(25);
     await page.getByRole('button', { name: 'Filter by employee', exact: true }).click();
     await page.getByRole('combobox', { name: 'Assigned employee', exact: true }).click();
-    await page.getByRole('option', { name: 'Alice Chen', exact: true }).click();
+    await page.getByRole('option', { name: 'Alice Chen' }).click();
     await expect(page.locator('tbody tr')).toHaveCount(25);
     await page.getByRole('button', { name: 'Next →', exact: true }).click();
     await expect(page.locator('tbody tr')).toHaveCount(1);
@@ -411,7 +415,7 @@ test('layouts stay usable at 360px and 768px and missing records are explicit', 
   await login(page);
   for (const width of [360, 768]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const path of ['/dashboard', '/tasks', '/tasks/new', '/employees']) {
+    for (const path of ['/dashboard', '/tasks', '/tasks/new', '/employees', '/change-password']) {
       await page.goto(path);
       await expect(page.getByRole('main')).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
@@ -444,19 +448,135 @@ test('employee picker pages, searches and preserves an off-page current assignee
     await page.goto(`/tasks/${tasks.results[0].id}/edit`);
     await expect(
       page.getByRole('combobox', { name: 'Assigned employee', exact: true }),
-    ).toContainText('Alice Chen');
+    ).toHaveValue('Alice Chen');
     await page.getByRole('button', { name: 'Next employees', exact: true }).click();
     await expect(
       page.getByRole('button', { name: 'Previous employees', exact: true }),
     ).toBeEnabled();
-    await page.getByLabel('Find employee', { exact: true }).fill('Picker fixture 0');
+    await page
+      .getByRole('combobox', { name: 'Assigned employee', exact: true })
+      .fill('Picker fixture 0');
     await page.getByRole('combobox', { name: 'Assigned employee', exact: true }).click();
-    await expect(page.getByRole('option', { name: 'Picker fixture 0', exact: true })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await expect(page.getByRole('option', { name: 'Picker fixture 0' })).toBeVisible();
+    await page.getByRole('option', { name: 'Picker fixture 0' }).click();
     await expect(
       page.getByRole('combobox', { name: 'Assigned employee', exact: true }),
-    ).toContainText('Alice Chen');
+    ).toHaveValue('Picker fixture 0');
   } finally {
     for (const id of ids) await page.request.delete(`/api/employees/${id}/`, { headers });
   }
+});
+
+test.describe('Employee onboarding', () => {
+  test.use({ timezoneId: 'Pacific/Kiritimati' });
+  test('manager provisions a login; autocomplete and calendar assign work; employee changes passwords', async ({
+    page,
+  }) => {
+    const token = await login(page);
+    const headers = { Authorization: `Bearer ${token}` };
+    const email = `onboarding-${Date.now()}@example.test`;
+    const title = `Onboarding task ${Date.now()}`;
+    let employeeId: number | undefined;
+    let taskId: number | undefined;
+    try {
+      await page.getByRole('link', { name: 'People', exact: true }).click();
+      await page.getByLabel('Full name', { exact: true }).fill('Onboarding Colleague');
+      await page.getByLabel('Email address', { exact: true }).fill(email);
+      const created = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/api/employees/') && response.request().method() === 'POST',
+      );
+      await page.getByRole('button', { name: 'Add employee', exact: true }).click();
+      employeeId = (await (await created).json()).id;
+      const username = await page.getByTestId('new-username').innerText();
+      const temporary = await page.getByTestId('temporary-password').innerText();
+      expect(temporary.length).toBeGreaterThanOrEqual(18);
+      await expect(page.locator('mat-error')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Hide login details' }).click();
+      await expect(page.getByTestId('temporary-password')).toHaveCount(0);
+      await page.getByRole('link', { name: 'Tasks', exact: true }).click();
+      await page.getByRole('link', { name: 'Create task' }).click();
+      await page.getByLabel('Task title', { exact: true }).fill(title);
+      const assignee = page.getByRole('combobox', { name: 'Assigned employee', exact: true });
+      await expect(page.locator('app-employee-picker input')).toHaveCount(1);
+      await assignee.fill('nonexistent-employee-example');
+      await expect(page.getByRole('option', { name: 'No matching employees' })).toBeVisible();
+      await page.getByRole('button', { name: 'Create task', exact: true }).click();
+      await expect(page.getByText('Please select an employee.', { exact: true })).toBeVisible();
+      await assignee.fill(email);
+      await expect(
+        page.getByRole('option', { name: `Onboarding Colleague ${email}`, exact: true }),
+      ).toBeVisible();
+      await assignee.press('ArrowDown');
+      await assignee.press('Enter');
+      await expect(assignee).toHaveValue('Onboarding Colleague');
+      const today = (await page.locator('.topbar-date').textContent())!.trim().slice(0, 10);
+      await page.getByRole('textbox', { name: 'Due date', exact: true }).fill(today);
+      await expect(page.getByRole('textbox', { name: 'Due date', exact: true })).toHaveAttribute(
+        'min',
+        today,
+      );
+      await page.getByRole('button', { name: 'Choose due date', exact: true }).click();
+      const dateLabel = new Intl.DateTimeFormat('en-US', {
+        dateStyle: 'long',
+        timeZone: 'UTC',
+      }).format(new Date(`${today}T12:00:00Z`));
+      await page.getByRole('button', { name: dateLabel, exact: true }).click();
+      await expect(page.getByRole('textbox', { name: 'Due date', exact: true })).toHaveValue(today);
+      const saved = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/api/tasks/') && response.request().method() === 'POST',
+      );
+      await page.getByRole('button', { name: 'Create task', exact: true }).click();
+      const task = await (await saved).json();
+      taskId = task.id;
+      expect(task.due_date).toBe(today);
+      expect(task.assigned_to).toBe(employeeId);
+      await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+      await page.getByLabel('Username', { exact: true }).fill(username);
+      await page.getByLabel('Password', { exact: true }).fill(temporary);
+      await page.getByLabel('Password', { exact: true }).press('Enter');
+      await expect(
+        page.getByRole('heading', { name: 'Set your password', exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Tasks', exact: true })).toHaveCount(0);
+      await page.goto('/tasks');
+      await expect(page).toHaveURL(/change-password/);
+      const newPassword = `Private-onboarding-${Date.now()}!`;
+      await page.getByLabel('Current password', { exact: true }).fill(temporary);
+      await page.getByLabel('New password', { exact: true }).fill(newPassword);
+      await page.getByLabel('Confirm new password', { exact: true }).fill('does-not-match');
+      await page.getByRole('button', { name: 'Save password', exact: true }).click();
+      await expect(page.getByText('New passwords do not match.')).toBeVisible();
+      await page.getByLabel('Confirm new password', { exact: true }).fill(newPassword);
+      await page.getByRole('button', { name: 'Save password', exact: true }).click();
+      await expect(
+        page.getByText('Password changed. Sign in with your new password.'),
+      ).toBeVisible();
+      await page.getByLabel('Username', { exact: true }).fill(username);
+      await page.getByLabel('Password', { exact: true }).fill(newPassword);
+      await page.getByLabel('Password', { exact: true }).press('Enter');
+      await expect(
+        page.getByRole('heading', { name: 'A little clarity goes a long way.' }),
+      ).toBeVisible();
+      await page.getByRole('link', { name: 'Tasks', exact: true }).click();
+      await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+      await expect(page.locator('tbody tr')).toHaveCount(1);
+      await page.getByRole('link', { name: 'Change password', exact: true }).click();
+      await expect(
+        page.getByRole('heading', { name: 'Change password', exact: true }),
+      ).toBeVisible();
+      await page.getByLabel('Current password', { exact: true }).fill(newPassword);
+      await page.getByLabel('New password', { exact: true }).fill(`${newPassword}-again`);
+      await page.getByLabel('Confirm new password', { exact: true }).fill(`${newPassword}-again`);
+      await page.getByRole('button', { name: 'Save password', exact: true }).click();
+      await expect(
+        page.getByText('Password changed. Sign in with your new password.'),
+      ).toBeVisible();
+    } finally {
+      if (taskId) await page.request.delete(`/api/tasks/${taskId}/`, { headers });
+      if (employeeId) await page.request.delete(`/api/employees/${employeeId}/`, { headers });
+    }
+  });
 });

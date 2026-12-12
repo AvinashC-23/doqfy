@@ -31,7 +31,7 @@ import {
 } from 'rxjs';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { errorMessage } from '../../shared/api-error';
-import { Employee, Page } from '../tasks/task.models';
+import { AccountCredentials, Employee, Page } from '../tasks/task.models';
 import { cursorFrom, EmployeeService } from './employee.service';
 import { UnsavedChanges } from '../../core/unsaved-changes';
 
@@ -59,6 +59,7 @@ export class Employees {
   readonly error = signal('');
   readonly formError = signal('');
   readonly saved = signal('');
+  readonly credentials = signal<AccountCredentials | null>(null);
   readonly form = inject(NonNullableFormBuilder).group({
     name: ['', [Validators.required, Validators.maxLength(120), Validators.pattern(/\S/)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
@@ -137,8 +138,9 @@ export class Employees {
         finalize(() => this.saving.set(false)),
       )
       .subscribe({
-        next: () => {
+        next: (employee) => {
           this.reset();
+          if (employee.account) this.credentials.set(employee.account);
           this.saved.set('Employee saved.');
           this.move(null);
         },
@@ -159,6 +161,24 @@ export class Employees {
             this.fieldErrors.set(fields);
           }
         },
+      });
+  }
+  createAccount(person: Employee) {
+    if (this.saving() || this.deleting()) return;
+    this.saving.set(true);
+    this.error.set('');
+    this.api
+      .createAccount(person.id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.saving.set(false)),
+      )
+      .subscribe({
+        next: (account) => {
+          this.credentials.set(account);
+          this.move(null);
+        },
+        error: (e: unknown) => this.error.set(errorMessage(e, true)),
       });
   }
   remove(person: Employee) {

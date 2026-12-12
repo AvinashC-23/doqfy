@@ -6,9 +6,11 @@ from .permissions import is_manager
 
 
 class EmployeeSerializer(serializers.ModelSerializer):
+    login_username = serializers.CharField(source="user.username", read_only=True, default=None)
+
     class Meta:
         model = Employee
-        fields = ["id", "name", "email"]
+        fields = ["id", "name", "email", "login_username"]
         read_only_fields = ["id"]
 
     def validate_email(self, value):
@@ -19,6 +21,18 @@ class EmployeeSerializer(serializers.ModelSerializer):
         if others.exists():
             raise serializers.ValidationError("An employee with this email already exists.")
         return value
+
+
+class AccountCredentialsSerializer(serializers.Serializer):
+    username = serializers.CharField(read_only=True)
+    temporary_password = serializers.CharField(read_only=True)
+
+
+class EmployeeCreatedSerializer(EmployeeSerializer):
+    account = AccountCredentialsSerializer(read_only=True)
+
+    class Meta(EmployeeSerializer.Meta):
+        fields = [*EmployeeSerializer.Meta.fields, "account"]
 
 
 class TaskSerializer(serializers.ModelSerializer):

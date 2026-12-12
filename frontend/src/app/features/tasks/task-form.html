@@ -97,8 +97,21 @@
       </div>
       <mat-form-field appearance="outline"
         ><mat-label>Due date</mat-label
-        ><input matInput type="date" formControlName="due_date" [min]="minimumDate" /><mat-hint
-          >Dates use the workspace timezone: Asia/Kolkata.</mat-hint
+        ><input
+          matInput
+          formControlName="due_date"
+          [matDatepicker]="calendar"
+          [min]="minimumDate"
+          [matDatepickerFilter]="allowedDate"
+          placeholder="YYYY-MM-DD"
+        />
+        <mat-datepicker-toggle
+          matIconSuffix
+          [for]="calendar"
+          aria-label="Choose due date"
+        ></mat-datepicker-toggle>
+        <mat-datepicker #calendar></mat-datepicker
+        ><mat-hint>Dates use the workspace timezone: Asia/Kolkata.</mat-hint
         ><mat-error>{{
           fieldErrors()['due_date'] ||
             'Choose today or a future date. An unchanged overdue date is allowed.'

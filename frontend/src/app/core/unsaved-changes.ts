@@ -1,9 +1,9 @@
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { DestroyRef, Injectable, Injector, inject, signal } from '@angular/core';
+import type { MatDialogRef } from '@angular/material/dialog';
 import { CanDeactivateFn } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth/auth.service';
-import { ConfirmDialog } from '../shared/confirm-dialog';
+import type { ConfirmDialog } from '../shared/confirm-dialog';
 
 interface Draft {
   changed: () => boolean;
@@ -12,7 +12,7 @@ interface Draft {
 
 @Injectable({ providedIn: 'root' })
 export class UnsavedChanges {
-  private dialog = inject(MatDialog);
+  private injector = inject(Injector);
   private auth = inject(AuthService);
   private draft = signal<Draft | null>(null);
   private confirmation?: Promise<boolean>;
@@ -51,8 +51,22 @@ export class UnsavedChanges {
       return true;
     }
     if (this.confirmation) return this.confirmation;
+    this.confirmation = this.askToLeave().finally(() => {
+      this.confirmation = undefined;
+      this.confirmationDialog = undefined;
+    });
+    return this.confirmation;
+  }
+
+  private async askToLeave(): Promise<boolean> {
+    const [{ MatDialog }, { ConfirmDialog }] = await Promise.all([
+      import('@angular/material/dialog'),
+      import('../shared/confirm-dialog'),
+    ]);
+    // A save or sign-out can finish while the dialog code is loading.
+    if (!this.auth.user() || (!this.pending() && !this.draft()?.changed())) return true;
     const pending = this.pending();
-    this.confirmationDialog = this.dialog.open(ConfirmDialog, {
+    this.confirmationDialog = this.injector.get(MatDialog).open(ConfirmDialog, {
       width: '440px',
       data: {
         title: pending ? 'Save in progress' : 'Leave without saving?',
@@ -63,13 +77,7 @@ export class UnsavedChanges {
         confirmLabel: pending ? null : 'Leave without saving',
       },
     });
-    this.confirmation = firstValueFrom(this.confirmationDialog.afterClosed())
-      .then((confirmed) => confirmed === true)
-      .finally(() => {
-        this.confirmation = undefined;
-        this.confirmationDialog = undefined;
-      });
-    return this.confirmation;
+    return (await firstValueFrom(this.confirmationDialog.afterClosed())) === true;
   }
 }
 

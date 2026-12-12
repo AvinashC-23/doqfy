@@ -2,6 +2,21 @@
 
 Verified on 12 December 2026 with PostgreSQL 15, Python 3.12, Node 26, and Brave on an Apple M2 Mac. The commands in the README reproduce the automated checks. GitHub Actions repeats the suite on Linux; its run status is the source of truth for hosted CI.
 
+## Employee onboarding and task-input follow-up
+
+Verified against the rebuilt production containers on 12 December 2026:
+
+- 31 Django/PostgreSQL tests passed, including concurrent account provisioning, atomic rollback, permission boundaries, forced password changes, old access/refresh token rejection, and login deactivation on employee deletion.
+- 15 Angular tests passed, including strict calendar-date parsing and provisioning an existing profile without losing an unrelated draft or submitting twice.
+- All 12 Brave browser journeys passed. The onboarding journey creates a profile/login, hides the one-time credentials, searches employees by email, selects with the keyboard, chooses a calendar date, assigns a task, changes the temporary password, signs in again, verifies employee task scope, and changes the password again.
+- The onboarding browser runs in Pacific/Kiritimati (UTC+14), while the workspace uses Asia/Kolkata. Calendar selection, the minimum-date attribute and the saved API date remain the same calendar day. Invalid typed dates are rejected by adapter tests; unselected search text cannot submit as an assignee.
+- Layout checks include the password screen at 360px and 768px. The manager navigation wraps into two columns on small screens. Existing Back, draft protection, save-error reset, pagination and lost-response checks still pass.
+- Ruff, ESLint, Prettier, migration-drift and deployment checks passed. The generated OpenAPI schema validates without warnings. The production initial bundle is 426.70 kB raw / approximately 106.56 kB transferred, below its unchanged 500 kB warning budget. Navigation dialogs load on demand; no dependencies were added.
+
+The additive migration leaves existing linked users unrestricted; new accounts require a password change. Enabling password-bound JWT validation requires sessions issued before this release to sign in again. The running local database was migrated without resetting its volume. Existing unlinked profiles can receive a login through **Create login**. Credentials are displayed once; recovery after losing them requires an administrator reset. No email invitation or recovery service is included.
+
+During browser verification, the new navigation initially overflowed at 360px, and the date adapter's default ISO serialization shifted the minimum-date attribute in UTC+14. Both were corrected and are covered by the passing checks above. Review was performed sequentially in the main session.
+
 ## Employee form and navigation repair
 
 The follow-up repair on 12 December 2026 passes 12 Angular tests and 11 production browser journeys in Brave, plus ESLint, Prettier and the Docker production build. The API and database schema are unchanged; the backend results below belong to the initial release verification.

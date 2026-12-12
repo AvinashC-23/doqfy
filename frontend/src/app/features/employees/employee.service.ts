@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Employee, Page } from '../tasks/task.models';
+import { AccountCredentials, Employee, EmployeeSaved, Page } from '../tasks/task.models';
 
 @Injectable({ providedIn: 'root' })
 export class EmployeeService {
@@ -15,8 +15,11 @@ export class EmployeeService {
   }
   save(input: Pick<Employee, 'name' | 'email'>, id?: number) {
     return id
-      ? this.http.patch<Employee>(`/api/employees/${id}/`, input)
-      : this.http.post<Employee>('/api/employees/', input);
+      ? this.http.patch<EmployeeSaved>(`/api/employees/${id}/`, input)
+      : this.http.post<EmployeeSaved>('/api/employees/', input);
+  }
+  createAccount(id: number) {
+    return this.http.post<AccountCredentials>(`/api/employees/${id}/account/`, {});
   }
   delete(id: number) {
     return this.http.delete<void>(`/api/employees/${id}/`);

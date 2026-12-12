@@ -28,9 +28,11 @@
 
 **What happens on logout or a late response?** Local identity and token are cleared immediately; in-flight data requests are canceled. A session generation check rejects late refresh/identity responses. Refresh requests are shared within a tab. Server logout blacklists the refresh token, but issued access tokens expire naturally after five minutes. A failed server logout is visibly unconfirmed and can be retried.
 
+**How are employee accounts provisioned?** The manager saves a profile and its ordinary login in one database transaction. A unique random temporary password is shown once; it must be replaced before workspace APIs are permitted. Existing profiles can receive a login without being recreated. Password changes check the current password under a user-row lock and invalidate earlier access and refresh tokens. The refresh endpoint explicitly checks the password-revocation claim as well as token validity. Provisioning cannot assign privileged roles, and concurrent attempts cannot create two accounts for one profile. Email invitations and forgotten-password recovery remain outside this flow.
+
 **Would you retry a failed save?** Not automatically after a transport failure or 5xx: the server may already have committed. Preserve the input and check saved records first. A 401 response is a known authentication rejection before a mutation and permits one retry after refresh. A validation failure on that retry must not sign the user out.
 
-**What would you improve for a real product?** Begin with confirmed requirements: multi-team tenancy, invitation/provisioning UX, audit history, optimistic conflict resolution, operational backups, distributed throttling, and deployment observability. They are intentionally outside this assignment; adding them without a need would obscure the core implementation.
+**What would you improve for a real product?** Begin with confirmed requirements: multi-team tenancy, email invitations and self-service account recovery, audit history, optimistic conflict resolution, operational backups, distributed throttling, and deployment observability. They are intentionally outside this assignment; adding them without a need would obscure the core implementation.
 
 ## Live coding rehearsal
 

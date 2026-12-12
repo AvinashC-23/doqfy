@@ -5,6 +5,23 @@
     <p class="muted">Manage the people your work belongs to.</p>
   </div>
 </div>
+@if (credentials(); as account) {
+  <section class="notice success login-details" aria-label="New account login details">
+    <h2>Employee login created</h2>
+    <p>
+      Copy these details now. The temporary password is shown only once and must be changed on first
+      login.
+    </p>
+    <p>
+      Username: <strong data-testid="new-username">{{ account.username }}</strong>
+    </p>
+    <p>
+      Temporary password:
+      <code data-testid="temporary-password">{{ account.temporary_password }}</code>
+    </p>
+    <button mat-button (click)="credentials.set(null)">Hide login details</button>
+  </section>
+}
 <div class="people-layout">
   <section class="card">
     <div class="filter-bar">
@@ -41,7 +58,11 @@
                     >{{ person.name }}</span
                   >
                 </td>
-                <td>{{ person.email }}</td>
+                <td>
+                  <span>{{ person.email }}</span><small class="login-status">{{
+                    person.login_username ? 'Login: ' + person.login_username : 'No login account'
+                  }}</small>
+                </td>
                 <td>
                   <button
                     mat-button
@@ -58,6 +79,16 @@
                   >
                     Delete
                   </button>
+                  @if (!person.login_username) {
+                    <button
+                      mat-button
+                      [disabled]="saving() || deleting()"
+                      (click)="createAccount(person)"
+                      [attr.aria-label]="'Create login for ' + person.name"
+                    >
+                      Create login
+                    </button>
+                  }
                 </td>
               </tr>
             } @empty {
@@ -125,8 +156,8 @@
         }}</mat-error></mat-form-field
       >
       <p class="form-note">
-        Creating an employee does not create login access. An administrator must create and link
-        their account.
+        New employees receive a login and a temporary password. Existing login names stay the same
+        when profile details change.
       </p>
       <div class="form-actions">
         @if (selected() || form.dirty) {

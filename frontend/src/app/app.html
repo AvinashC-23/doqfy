@@ -12,16 +12,21 @@
       </div>
       <p class="nav-label">WORKSPACE</p>
       <nav aria-label="Main navigation">
-        <a routerLink="/dashboard" routerLinkActive="active"
-          ><span aria-hidden="true">◫</span> Overview</a
-        ><a routerLink="/tasks" routerLinkActive="active"
-          ><span aria-hidden="true">☷</span> Tasks</a
-        >
-        @if (auth.manager) {
-          <a routerLink="/employees" routerLinkActive="active"
-            ><span aria-hidden="true">♧</span> People</a
+        @if (!user.must_change_password) {
+          <a routerLink="/dashboard" routerLinkActive="active"
+            ><span aria-hidden="true">◫</span> Overview</a
+          ><a routerLink="/tasks" routerLinkActive="active"
+            ><span aria-hidden="true">☷</span> Tasks</a
           >
+          @if (auth.manager) {
+            <a routerLink="/employees" routerLinkActive="active"
+              ><span aria-hidden="true">♧</span> People</a
+            >
+          }
         }
+        <a routerLink="/change-password" routerLinkActive="active"
+          ><span aria-hidden="true">⚿</span> Change password</a
+        >
       </nav>
       <div class="sidebar-note">
         <span class="live-dot"></span> A little clarity. A lot of progress.
@@ -40,7 +45,7 @@
         <button
           mat-button
           (click)="navigation.back()"
-          [disabled]="!navigation.canGoBack() || unsaved.pending()"
+          [disabled]="!navigation.canGoBack() || unsaved.pending() || user.must_change_password"
           aria-label="Go back"
           [title]="
             navigation.canGoBack()

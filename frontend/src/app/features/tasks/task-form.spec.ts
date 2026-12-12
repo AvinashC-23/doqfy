@@ -31,17 +31,25 @@ describe('Task editor', () => {
     const component = TestBed.createComponent(TaskForm).componentInstance;
     component.submit();
     requests.expectNone('/api/tasks/');
-    component.form.patchValue({ title: ' ', assigned_to: 1, due_date: '2026-12-11' });
+    component.form.patchValue({
+      title: ' ',
+      assigned_to: 1,
+      due_date: new Date('2026-12-11T00:00:00'),
+    });
     expect(component.form.invalid).toBe(true);
     component.originalDate = '2026-12-11';
-    component.form.patchValue({ title: 'Valid title', due_date: '2026-12-11' });
+    component.form.patchValue({ title: 'Valid title', due_date: new Date('2026-12-11T00:00:00') });
     expect(component.form.valid).toBe(true);
-    component.form.controls.due_date.setValue('2026-12-10');
+    component.form.controls.due_date.setValue(new Date('2026-12-10T00:00:00'));
     expect(component.form.controls.due_date.hasError('past')).toBe(true);
   });
   it('retains input and exposes a field error after a rejected save', () => {
     const component = TestBed.createComponent(TaskForm).componentInstance;
-    component.form.patchValue({ title: 'Retain my input', assigned_to: 1, due_date: '2026-12-12' });
+    component.form.patchValue({
+      title: 'Retain my input',
+      assigned_to: 1,
+      due_date: new Date('2026-12-12T00:00:00'),
+    });
     component.submit();
     requests
       .expectOne('/api/tasks/')
@@ -55,7 +63,11 @@ describe('Task editor', () => {
   });
   it('blocks duplicate submission while a save is pending', () => {
     const component = TestBed.createComponent(TaskForm).componentInstance;
-    component.form.patchValue({ title: 'One request', assigned_to: 1, due_date: '2026-12-12' });
+    component.form.patchValue({
+      title: 'One request',
+      assigned_to: 1,
+      due_date: new Date('2026-12-12T00:00:00'),
+    });
     component.submit();
     component.submit();
     requests.expectOne('/api/tasks/').error(new ProgressEvent('error'));

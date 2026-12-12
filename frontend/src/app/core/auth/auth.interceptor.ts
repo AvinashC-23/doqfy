@@ -11,7 +11,8 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const withToken = token
     ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
     : request;
-  if (url.pathname.startsWith('/api/auth/')) return next(withToken);
+  if (url.pathname.startsWith('/api/auth/') && url.pathname !== '/api/auth/change-password/')
+    return next(withToken);
   return next(withToken).pipe(
     catchError((error: unknown) => {
       if (!(error instanceof HttpErrorResponse) || error.status !== 401)

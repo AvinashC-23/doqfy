@@ -4,6 +4,14 @@ export interface Employee {
   id: number;
   name: string;
   email: string;
+  login_username?: string | null;
+}
+export interface AccountCredentials {
+  username: string;
+  temporary_password: string;
+}
+export interface EmployeeSaved extends Employee {
+  account?: AccountCredentials;
 }
 export interface Page<T> {
   next: string | null;
