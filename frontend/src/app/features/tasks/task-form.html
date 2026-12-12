@@ -1,0 +1,122 @@
+<a class="back-link" routerLink="/tasks">← Back to tasks</a>
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">TURN PLANS INTO PROGRESS</div>
+    <h1>{{ id ? 'Edit task' : 'Create a task' }}</h1>
+    <p class="muted">Give the work a clear owner and a clear next step.</p>
+  </div>
+  <span class="quiet-label">{{ id ? 'TASK–' + id : 'NEW TASK' }}</span>
+</div>
+@if (error()) {
+  <div class="notice error" role="alert">
+    {{ error() }}
+    @if (uncertain()) {
+      <a mat-button href="/tasks" target="_blank" rel="noopener">Check saved tasks ↗</a>
+    }
+  </div>
+}
+@if (loading()) {
+  <div class="loading" role="status">Loading task…</div>
+} @else if (!unavailable()) {
+  <div class="form-layout">
+    <form class="card editor-card" [formGroup]="form" (ngSubmit)="submit()">
+      <div class="section-heading">
+        <h2>Task details</h2>
+        <p class="muted">Fields marked with an asterisk are required.</p>
+      </div>
+      <mat-form-field appearance="outline"
+        ><mat-label>Task title</mat-label
+        ><input
+          matInput
+          formControlName="title"
+          maxlength="200"
+          placeholder="What needs to be done?"
+        /><mat-error>{{
+          fieldErrors()['title'] || 'Enter a title with 1–200 characters.'
+        }}</mat-error></mat-form-field
+      ><mat-form-field appearance="outline"
+        ><mat-label>Description</mat-label
+        ><textarea
+          matInput
+          formControlName="description"
+          rows="5"
+          maxlength="5000"
+          placeholder="Add the context your teammate needs."
+        ></textarea
+        ><mat-hint align="end">{{ form.controls.description.value.length }} / 5000</mat-hint
+        ><mat-error>{{
+          fieldErrors()['description'] || 'Use no more than 5,000 characters.'
+        }}</mat-error></mat-form-field
+      >
+      <div class="form-divider"></div>
+      <h2>Ownership & timing</h2>
+      @if (auth.manager) {
+        <app-employee-picker
+          [value]="form.controls.assigned_to.value"
+          (selected)="
+            form.controls.assigned_to.setValue($event); form.controls.assigned_to.markAsTouched()
+          "
+        />
+        @if (form.controls.assigned_to.touched && form.controls.assigned_to.invalid) {
+          <p class="field-error" role="alert">
+            {{ fieldErrors()['assigned_to'] || 'Please select an employee.' }}
+          </p>
+        }
+      } @else {
+        <p class="assigned-readonly">
+          <span class="avatar small">{{ assigneeName().slice(0, 1) }}</span> Assigned to
+          {{ assigneeName() }}<span class="muted">Only a manager can reassign.</span>
+        </p>
+      }
+      <div class="form-row">
+        <mat-form-field appearance="outline"
+          ><mat-label>Priority</mat-label
+          ><mat-select formControlName="priority">
+            @for (priority of priorities; track priority) {
+              <mat-option [value]="priority">{{ priority }}</mat-option>
+            }</mat-select
+          ><mat-error>{{
+            fieldErrors()['priority'] || 'Select a priority.'
+          }}</mat-error></mat-form-field
+        ><mat-form-field appearance="outline"
+          ><mat-label>Status</mat-label
+          ><mat-select formControlName="status">
+            @for (state of statuses; track state) {
+              <mat-option [value]="state">{{ state }}</mat-option>
+            }</mat-select
+          ><mat-error>{{
+            fieldErrors()['status'] || 'Select a status.'
+          }}</mat-error></mat-form-field
+        >
+      </div>
+      <mat-form-field appearance="outline"
+        ><mat-label>Due date</mat-label
+        ><input matInput type="date" formControlName="due_date" [min]="minimumDate" /><mat-hint
+          >Dates use the workspace timezone: Asia/Kolkata.</mat-hint
+        ><mat-error>{{
+          fieldErrors()['due_date'] ||
+            'Choose today or a future date. An unchanged overdue date is allowed.'
+        }}</mat-error></mat-form-field
+      >
+      <div class="form-actions">
+        <a mat-button routerLink="/tasks">Cancel</a
+        ><button mat-flat-button type="submit" [disabled]="busy()">
+          {{ busy() ? 'Saving…' : id ? 'Save changes' : 'Create task' }}
+        </button>
+      </div>
+    </form>
+    <aside class="form-aside">
+      <span class="eyebrow">A GOOD TASK IS A CLEAR TASK</span>
+      <h3>Make the next step easy.</h3>
+      <p>
+        Use an action-oriented title, add useful context, and choose the teammate responsible for
+        the outcome.
+      </p>
+      <div class="form-divider"></div>
+      <h4>One owner. Shared clarity.</h4>
+      <p>
+        Every task has an employee assigned. Your team's overview updates as work moves forward.
+      </p>
+    </aside>
+  </div>
+}

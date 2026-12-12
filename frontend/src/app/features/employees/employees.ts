@@ -1,0 +1,164 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  FormControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatDialog } from '@angular/material/dialog';
+import {
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  finalize,
+  of,
+  startWith,
+  Subject,
+  switchMap,
+} from 'rxjs';
+import { ConfirmDialog } from '../../shared/confirm-dialog';
+import { errorMessage } from '../../shared/api-error';
+import { Employee, Page } from '../tasks/task.models';
+import { cursorFrom, EmployeeService } from './employee.service';
+
+@Component({
+  selector: 'app-employees',
+  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './employees.html',
+})
+export class Employees {
+  private api = inject(EmployeeService);
+  private dialog = inject(MatDialog);
+  private reload = new Subject<string>();
+  readonly search = new FormControl('', { nonNullable: true });
+  readonly page = signal<Page<Employee> | null>(null);
+  readonly busy = signal(false);
+  readonly saving = signal(false);
+  readonly deleting = signal(false);
+  readonly uncertain = signal(false);
+  readonly fieldErrors = signal<Record<string, string>>({});
+  readonly selected = signal<number | undefined>(undefined);
+  readonly error = signal('');
+  readonly formError = signal('');
+  readonly saved = signal('');
+  readonly form = inject(NonNullableFormBuilder).group({
+    name: ['', [Validators.required, Validators.maxLength(120), Validators.pattern(/\S/)]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
+  });
+  constructor() {
+    this.search.valueChanges
+      .pipe(
+        startWith(''),
+        debounceTime(300),
+        distinctUntilChanged(),
+        switchMap((search) =>
+          this.reload.pipe(
+            startWith(''),
+            switchMap((cursor) => {
+              this.busy.set(true);
+              this.error.set('');
+              return this.api.list(search, cursor).pipe(
+                catchError((e: unknown) => {
+                  this.error.set(errorMessage(e));
+                  return of(null);
+                }),
+              );
+            }),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((page) => {
+        this.page.set(page);
+        this.busy.set(false);
+      });
+  }
+  move(url: string | null) {
+    this.reload.next(cursorFrom(url));
+  }
+  edit(person: Employee) {
+    this.selected.set(person.id);
+    this.form.setValue({ name: person.name, email: person.email });
+    this.formError.set('');
+    this.fieldErrors.set({});
+    this.uncertain.set(false);
+    this.saved.set('');
+    document.getElementById('employee-name')?.focus();
+  }
+  reset() {
+    this.selected.set(undefined);
+    this.form.reset();
+    this.formError.set('');
+    this.fieldErrors.set({});
+    this.uncertain.set(false);
+    this.saved.set('');
+  }
+  submit() {
+    if (this.saving()) return;
+    this.form.markAllAsTouched();
+    if (this.form.invalid) return;
+    this.saving.set(true);
+    this.formError.set('');
+    this.fieldErrors.set({});
+    this.uncertain.set(false);
+    this.saved.set('');
+    this.api
+      .save(this.form.getRawValue(), this.selected())
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: () => {
+          this.reset();
+          this.saved.set('Employee saved.');
+          this.move(null);
+        },
+        error: (e: unknown) => {
+          this.formError.set(errorMessage(e, true));
+          this.uncertain.set(e instanceof HttpErrorResponse && (e.status === 0 || e.status >= 500));
+          if (
+            e instanceof HttpErrorResponse &&
+            e.status === 400 &&
+            e.error &&
+            typeof e.error === 'object'
+          ) {
+            const fields: Record<string, string> = {};
+            for (const [key, value] of Object.entries(e.error)) {
+              fields[key] = Array.isArray(value) ? value.join(' ') : String(value);
+              this.form.get(key)?.setErrors({ server: true });
+            }
+            this.fieldErrors.set(fields);
+          }
+        },
+      });
+  }
+  remove(person: Employee) {
+    this.dialog
+      .open(ConfirmDialog, {
+        data: {
+          title: 'Delete this employee?',
+          message: `Remove ${person.name}? Employees with assigned tasks cannot be deleted.`,
+        },
+        width: '420px',
+      })
+      .afterClosed()
+      .subscribe((yes) => {
+        if (!yes || this.deleting()) return;
+        this.deleting.set(true);
+        this.api
+          .delete(person.id)
+          .pipe(finalize(() => this.deleting.set(false)))
+          .subscribe({
+            next: () => {
+              if (this.selected() === person.id) this.reset();
+              this.move(null);
+            },
+            error: (e: unknown) => this.error.set(errorMessage(e, true)),
+          });
+      });
+  }
+}

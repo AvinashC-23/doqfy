@@ -1,0 +1,100 @@
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">THE BIG PICTURE</div>
+    <h1>A little clarity goes a long way.</h1>
+    <p class="muted">Hello, {{ auth.user()?.name }}. Here's where things stand.</p>
+  </div>
+  @if (auth.manager) {
+    <a mat-flat-button routerLink="/tasks/new">＋ Create task</a>
+  }
+</div>
+@if (error()) {
+  <div class="notice error" role="alert">
+    {{ error() }}<button mat-button (click)="load()">Retry</button>
+  </div>
+}
+<section class="stats-grid" aria-label="Task summary" [attr.aria-busy]="loading()">
+  @for (card of cards; track card.key) {
+    <a
+      class="stat-card"
+      routerLink="/tasks"
+      [queryParams]="card.state ? { status: card.state } : {}"
+      ><div class="stat-heading">
+        <span>{{ card.label }}</span><span
+          class="stat-icon"
+          [class]="'stat-icon ' + card.style"
+          aria-hidden="true"
+          >{{
+            card.key === 'completed'
+              ? '✓'
+              : card.key === 'in_progress'
+                ? '↗'
+                : card.key === 'pending'
+                  ? '◷'
+                  : '☷'
+          }}</span
+        >
+      </div>
+      <strong>{{ loading() || error() ? '—' : (summary()?.[card.key] ?? '—') }}</strong><small>{{
+        card.note
+      }}</small></a
+    >
+  }
+</section>
+<div class="dashboard-grid">
+  <section class="card">
+    <div class="card-heading">
+      <div>
+        <h2>Recent tasks</h2>
+        <p class="muted">The latest additions to your team's work.</p>
+      </div>
+      <a mat-button routerLink="/tasks">View all →</a>
+    </div>
+    @if (loading()) {
+      <div class="loading" role="status">Loading your overview…</div>
+    } @else if (!error()) {
+      <div class="recent-list">
+        @for (task of tasks(); track task.id) {
+          <a class="recent-task" [routerLink]="['/tasks', task.id, 'edit']"
+            ><span class="task-check" [class.done]="task.status === 'Completed'">{{
+              task.status === 'Completed' ? '✓' : ''
+            }}</span>
+            <div class="recent-task-title">
+              <strong>{{ task.title }}</strong><small
+                >{{ task.assigned_to_name }} <span>·</span>
+                {{ task.due_date | date: 'MMM d' : 'UTC' }}</small
+              >
+            </div>
+            <span
+              class="status"
+              [class.pending]="task.status === 'Pending'"
+              [class.progress]="task.status === 'In Progress'"
+              [class.complete]="task.status === 'Completed'"
+              >{{ task.status }}</span
+            ></a
+          >
+        } @empty {
+          <div class="empty-state">
+            <h3>A fresh start</h3>
+            <p>Your tasks will appear here as work gets assigned.</p>
+            <a mat-button routerLink="/tasks">Go to tasks →</a>
+          </div>
+        }
+      </div>
+    }
+  </section>
+  <aside class="focus-card">
+    <span class="eyebrow">SPACE TO FOCUS</span>
+    <h2>Great teams move<br />one task at a time.</h2>
+    <p>
+      Start with what's important.<br />Keep your progress visible.<br />Leave the next step clear.
+    </p>
+    <div class="focus-art" aria-hidden="true">
+      <div></div>
+      <div></div>
+      <div></div>
+      <span>✓</span>
+    </div>
+    <a routerLink="/tasks">Find your next step <span>↗</span></a>
+  </aside>
+</div>

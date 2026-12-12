@@ -1,0 +1,51 @@
+@if (auth.user(); as user) {
+  <div class="workspace">
+    <aside class="sidebar">
+      <a class="brand" routerLink="/dashboard" aria-label="Doqfy home"
+        >d<span>o</span>qfy<span class="brand-dot">.</span></a
+      >
+      <div class="workspace-label">
+        <span class="workspace-mark">D</span>
+        <div>
+          Team workspace<small>{{ auth.manager ? 'Manager access' : 'Employee access' }}</small>
+        </div>
+      </div>
+      <p class="nav-label">WORKSPACE</p>
+      <nav aria-label="Main navigation">
+        <a routerLink="/dashboard" routerLinkActive="active"
+          ><span aria-hidden="true">◫</span> Overview</a
+        ><a routerLink="/tasks" routerLinkActive="active"
+          ><span aria-hidden="true">☷</span> Tasks</a
+        >
+        @if (auth.manager) {
+          <a routerLink="/employees" routerLinkActive="active"
+            ><span aria-hidden="true">♧</span> People</a
+          >
+        }
+      </nav>
+      <div class="sidebar-note">
+        <span class="live-dot"></span> A little clarity. A lot of progress.
+        <p>Make room for work that matters.</p>
+      </div>
+      <div class="profile">
+        <div class="avatar">{{ user.name.slice(0, 1) }}</div>
+        <div>
+          <strong>{{ user.name }}</strong><small>{{ user.role }}</small>
+        </div>
+        <button mat-button (click)="auth.logout()" aria-label="Sign out">↗</button>
+      </div>
+    </aside>
+    <div class="main-area">
+      <header class="topbar">
+        <span>Workspace <span class="slash">/</span> <strong>Task management</strong></span
+        ><span class="topbar-date"
+          >{{ user.today }} <span class="live-dot"></span> Asia/Kolkata</span
+        >
+      </header>
+      <main id="main-content" tabindex="-1"><router-outlet /></main>
+      <footer>Doqfy workspace <span>Built for focused teams.</span></footer>
+    </div>
+  </div>
+} @else {
+  <router-outlet />
+}

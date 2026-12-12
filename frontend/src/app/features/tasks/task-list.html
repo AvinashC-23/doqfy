@@ -1,0 +1,177 @@
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">YOUR WORK, ORGANIZED</div>
+    <h1>Tasks</h1>
+    <p class="muted">
+      {{
+        auth.manager
+          ? 'A clear view of what your team is working on.'
+          : 'Your assigned work, one clear next step at a time.'
+      }}
+    </p>
+  </div>
+  @if (auth.manager) {
+    <a mat-flat-button routerLink="/tasks/new">＋ Create task</a>
+  }
+</div>
+<section class="card">
+  <div class="filter-bar" [formGroup]="form">
+    <mat-form-field appearance="outline" class="search-field"
+      ><mat-label>Search tasks</mat-label
+      ><input matInput formControlName="search" placeholder="Search by title" /></mat-form-field
+    ><mat-form-field appearance="outline"
+      ><mat-label>Status</mat-label
+      ><mat-select formControlName="status"
+        ><mat-option value="">All statuses</mat-option>
+        @for (state of states; track state) {
+          <mat-option [value]="state">{{ state }}</mat-option>
+        }
+      </mat-select></mat-form-field
+    ><mat-form-field appearance="outline"
+      ><mat-label>Priority</mat-label
+      ><mat-select formControlName="priority"
+        ><mat-option value="">All priorities</mat-option>
+        @for (priority of priorities; track priority) {
+          <mat-option [value]="priority">{{ priority }}</mat-option>
+        }
+      </mat-select></mat-form-field
+    ><button mat-button (click)="reset()">Reset</button>
+    @if (auth.manager) {
+      <button mat-button (click)="showPeople.set(!showPeople())">Filter by employee</button>
+    }
+  </div>
+  @if (showPeople()) {
+    <div class="people-filter">
+      <app-employee-picker
+        [allowAll]="true"
+        [value]="employee()"
+        (selected)="selectEmployee($event)"
+      />
+    </div>
+  }
+  @if (error()) {
+    <div class="notice error" role="alert">
+      {{ error() }} <button mat-button (click)="retry()">Retry</button>
+    </div>
+  }
+  <div
+    class="table-region"
+    role="region"
+    aria-label="Task list"
+    tabindex="0"
+    [attr.aria-busy]="busy()"
+  >
+    <table>
+      <thead>
+        <tr>
+          <th>Task</th>
+          <th>Employee</th>
+          <th>Priority</th>
+          <th>Status</th>
+          <th>Due date</th>
+          <th class="align-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (busy()) {
+          <tr>
+            <td colspan="6">
+              <div class="loading" role="status">
+                <span class="loading-dot"></span> Loading tasks…
+              </div>
+            </td>
+          </tr>
+        } @else if (!error()) {
+          @for (task of page()?.results ?? []; track task.id) {
+            <tr>
+              <td>
+                <a class="task-title" [routerLink]="['/tasks', task.id, 'edit']">{{
+                  task.title
+                }}</a><small class="table-subtitle"
+                  >TASK–{{ task.id.toString().padStart(4, '0') }}</small
+                >
+              </td>
+              <td>
+                <span class="person-name"
+                  ><span class="avatar small">{{ task.assigned_to_name.slice(0, 1) }}</span
+                  >{{ task.assigned_to_name }}</span
+                >
+              </td>
+              <td>
+                <span
+                  class="priority"
+                  [class.high]="task.priority === 'High'"
+                  [class.low]="task.priority === 'Low'"
+                  ><span aria-hidden="true">●</span> {{ task.priority }}</span
+                >
+              </td>
+              <td>
+                <span
+                  class="status"
+                  [class.pending]="task.status === 'Pending'"
+                  [class.progress]="task.status === 'In Progress'"
+                  [class.complete]="task.status === 'Completed'"
+                  >{{ task.status }}</span
+                >
+              </td>
+              <td
+                [class.overdue]="
+                  task.due_date < (auth.user()?.today ?? '') && task.status !== 'Completed'
+                "
+              >
+                {{ task.due_date | date: 'MMM d, y' : 'UTC' }}
+              </td>
+              <td class="align-right">
+                <a mat-button [routerLink]="['/tasks', task.id, 'edit']">Edit</a>
+                @if (auth.manager) {
+                  <button
+                    mat-button
+                    [disabled]="deleting() !== null"
+                    (click)="remove(task)"
+                    [attr.aria-label]="'Delete ' + task.title"
+                  >
+                    Delete
+                  </button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6">
+                <div class="empty-state">
+                  <span class="empty-symbol" aria-hidden="true">☷</span>
+                  <h3>No tasks to show</h3>
+                  <p>
+                    Try another filter{{
+                      auth.manager
+                        ? ' or create your first task.'
+                        : '. Assigned tasks will appear here.'
+                    }}
+                  </p>
+                </div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="pagination">
+    <span>{{ page()?.results?.length ?? 0 }} tasks on this page</span>
+    <div>
+      <button
+        mat-stroked-button
+        [disabled]="!page()?.previous || busy()"
+        (click)="go(page()?.previous ?? null)"
+      >
+        ← Previous</button
+      ><button
+        mat-stroked-button
+        [disabled]="!page()?.next || busy()"
+        (click)="go(page()?.next ?? null)"
+      >
+        Next →
+      </button>
+    </div>
+  </div>
+</section>
