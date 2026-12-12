@@ -230,6 +230,10 @@ h4 {
   min-width: 0;
 }
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  gap: 12px;
   height: 76px;
   border-bottom: 1px solid var(--line);
   display: flex;
@@ -239,6 +243,15 @@ h4 {
   background: #fff;
   font-size: 11px;
   color: var(--muted);
+}
+.workspace-breadcrumb {
+  margin-right: auto;
+}
+.login-back {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 10;
 }
 .topbar strong {
   font-weight: 500;
@@ -736,8 +749,19 @@ mat-form-field {
 }
 .employee-picker {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 15px;
+}
+.login-status {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+}
+.login-details {
+  overflow-wrap: anywhere;
+}
+.password-editor {
+  max-width: 560px;
 }
 .picker-paging {
   grid-column: 1/-1;
@@ -925,7 +949,8 @@ mat-form-field {
     display: none;
   }
   .sidebar nav {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     order: 3;
     width: 100%;
     gap: 6px;
@@ -957,6 +982,12 @@ mat-form-field {
     height: 49px;
     padding: 0 21px;
     font-size: 10px;
+  }
+  .workspace-breadcrumb {
+    font-size: 9px;
+  }
+  .workspace-breadcrumb .slash {
+    margin-inline: 5px;
   }
   main {
     padding: 28px 19px;

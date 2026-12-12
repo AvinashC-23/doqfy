@@ -3,6 +3,28 @@ info:
   title: Doqfy API
   version: 1.0.0
 paths:
+  /api/auth/change-password/:
+    post:
+      operationId: auth_change_password_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/auth/csrf/:
     get:
       operationId: auth_csrf_retrieve
@@ -133,7 +155,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Employee'
+                $ref: '#/components/schemas/EmployeeCreated'
           description: ''
   /api/employees/{id}/:
     get:
@@ -235,6 +257,27 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/employees/{id}/account/:
+    post:
+      operationId: employees_account_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this employee.
+        required: true
+      tags:
+      - employees
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountCredentials'
+          description: ''
   /api/tasks/:
     get:
       operationId: tasks_list
@@ -442,6 +485,34 @@ components:
           type: string
       required:
       - access
+    AccountCredentials:
+      type: object
+      properties:
+        username:
+          type: string
+          readOnly: true
+        temporary_password:
+          type: string
+          readOnly: true
+      required:
+      - temporary_password
+      - username
+    ChangePasswordRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - current_password
+      - new_password
     Employee:
       type: object
       properties:
@@ -455,9 +526,39 @@ components:
           type: string
           format: email
           maxLength: 254
+        login_username:
+          type: string
+          readOnly: true
       required:
       - email
       - id
+      - login_username
+      - name
+    EmployeeCreated:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        login_username:
+          type: string
+          readOnly: true
+        account:
+          allOf:
+          - $ref: '#/components/schemas/AccountCredentials'
+          readOnly: true
+      required:
+      - account
+      - email
+      - id
+      - login_username
       - name
     EmployeeRequest:
       type: object
@@ -578,9 +679,12 @@ components:
         today:
           type: string
           format: date
+        must_change_password:
+          type: boolean
       required:
       - employee_id
       - id
+      - must_change_password
       - name
       - role
       - today

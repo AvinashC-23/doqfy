@@ -320,3 +320,43 @@ class ConcurrentWriteTests(TransactionTestCase):
                 self.wait_for_lock()
             self.assertEqual(future.result(timeout=10), 404)
         self.assertFalse(Employee.objects.filter(pk=employee_id).exists())
+
+    def test_concurrent_account_provisioning_creates_only_one_login(self):
+        from tasks.views import EmployeeViewSet
+
+        entered, proceed = Event(), Event()
+        original = EmployeeViewSet.provision_account
+
+        def delayed(view, employee):
+            entered.set()
+            if not proceed.wait(5):
+                raise RuntimeError("Test synchronization timed out")
+            return original(view, employee)
+
+        def competing_post():
+            close_old_connections()
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute("SET application_name = 'doqfy-race-test'")
+                client = APIClient()
+                client.force_authenticate(self.manager)
+                return client.post(f"/api/employees/{self.other.pk}/account/").status_code
+            finally:
+                connection.close()
+
+        with (
+            patch.object(EmployeeViewSet, "provision_account", delayed),
+            ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            first = pool.submit(self.post_in_thread, f"/api/employees/{self.other.pk}/account/", {})
+            try:
+                self.assertTrue(entered.wait(5))
+                second = pool.submit(competing_post)
+                self.wait_for_lock()
+            finally:
+                proceed.set()
+            self.assertEqual(first.result(timeout=10), 201)
+            self.assertEqual(second.result(timeout=10), 409)
+        self.other.refresh_from_db()
+        self.assertTrue(self.other.must_change_password)
+        self.assertEqual(User.objects.filter(username=f"employee-{self.other.pk}").count(), 1)

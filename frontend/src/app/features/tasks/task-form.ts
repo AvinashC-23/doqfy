@@ -7,12 +7,16 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { DateAdapter, MAT_DATE_FORMATS, MAT_NATIVE_DATE_FORMATS } from '@angular/material/core';
+import { dateOnly, IsoDateAdapter } from '../../shared/iso-date-adapter';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { EmployeePicker } from '../../shared/employee-picker';
 import { errorMessage } from '../../shared/api-error';
 import { PRIORITIES, Priority, STATUSES, Status, TaskInput } from './task.models';
 import { TaskService } from './task.service';
+import { UnsavedChanges } from '../../core/unsaved-changes';
 
 @Component({
   selector: 'app-task-form',
@@ -24,6 +28,17 @@ import { TaskService } from './task.service';
     MatInputModule,
     MatSelectModule,
     EmployeePicker,
+    MatDatepickerModule,
+  ],
+  providers: [
+    { provide: DateAdapter, useClass: IsoDateAdapter },
+    {
+      provide: MAT_DATE_FORMATS,
+      useValue: {
+        ...MAT_NATIVE_DATE_FORMATS,
+        display: { ...MAT_NATIVE_DATE_FORMATS.display, dateInput: 'input' },
+      },
+    },
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './task-form.html',
@@ -62,19 +77,22 @@ export class TaskForm {
       nonNullable: true,
       validators: [Validators.required],
     }),
-    due_date: new FormControl('', {
-      nonNullable: true,
+    due_date: new FormControl<Date | null>(null, {
       validators: [
         Validators.required,
         (control) =>
           control.value &&
-          control.value < (this.auth.user()?.today ?? '') &&
-          control.value !== this.originalDate
+          dateOnly(control.value) < (this.auth.user()?.today ?? '') &&
+          dateOnly(control.value) !== this.originalDate
             ? { past: true }
             : null,
       ],
     }),
   });
+  private markSaved = inject(UnsavedChanges).track(
+    () => this.form.getRawValue(),
+    () => this.busy(),
+  );
   constructor() {
     if (this.id)
       this.api
@@ -84,7 +102,8 @@ export class TaskForm {
           next: (task) => {
             this.originalDate = task.due_date;
             this.assigneeName.set(task.assigned_to_name);
-            this.form.patchValue(task);
+            this.form.patchValue({ ...task, due_date: new Date(`${task.due_date}T00:00:00`) });
+            this.markSaved();
             this.loading.set(false);
           },
           error: (e: unknown) => {
@@ -95,10 +114,16 @@ export class TaskForm {
         });
   }
   get minimumDate() {
-    return this.originalDate && this.originalDate < (this.auth.user()?.today ?? '')
-      ? this.originalDate
-      : (this.auth.user()?.today ?? '');
+    const minimum =
+      this.originalDate && this.originalDate < (this.auth.user()?.today ?? '')
+        ? this.originalDate
+        : (this.auth.user()?.today ?? '');
+    return minimum ? new Date(`${minimum}T00:00:00`) : null;
   }
+  readonly allowedDate = (date: Date | null) =>
+    !date ||
+    dateOnly(date) >= (this.auth.user()?.today ?? '') ||
+    dateOnly(date) === this.originalDate;
   submit() {
     if (this.busy()) return;
     this.form.markAllAsTouched();
@@ -108,6 +133,7 @@ export class TaskForm {
     const input: TaskInput = {
       ...values,
       assigned_to: values.assigned_to,
+      due_date: dateOnly(values.due_date),
       title: values.title.trim(),
     };
     this.busy.set(true);
@@ -120,7 +146,11 @@ export class TaskForm {
         finalize(() => this.busy.set(false)),
       )
       .subscribe({
-        next: () => void this.router.navigateByUrl('/tasks'),
+        next: () => {
+          this.markSaved();
+          this.busy.set(false);
+          void this.router.navigateByUrl('/tasks');
+        },
         error: (e: unknown) => {
           this.error.set(errorMessage(e, true));
           this.uncertain.set(e instanceof HttpErrorResponse && (e.status === 0 || e.status >= 500));

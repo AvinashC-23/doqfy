@@ -1,5 +1,7 @@
+import secrets
 from functools import cached_property, wraps
 
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.db.models.deletion import ProtectedError
@@ -14,7 +16,13 @@ from rest_framework.response import Response
 from .filters import TaskFilter
 from .models import Employee, Task
 from .permissions import EmployeeAccess, TaskAccess, is_manager
-from .serializers import EmployeeSerializer, SummarySerializer, TaskSerializer
+from .serializers import (
+    AccountCredentialsSerializer,
+    EmployeeCreatedSerializer,
+    EmployeeSerializer,
+    SummarySerializer,
+    TaskSerializer,
+)
 
 
 class AssignmentConflict(APIException):
@@ -35,6 +43,10 @@ def atomic_write(method):
             if name == "employee_email_ci_unique":
                 raise serializers.ValidationError(
                     {"email": "An employee with this email already exists."}
+                ) from exc
+            if name == "auth_user_username_key":
+                raise serializers.ValidationError(
+                    {"detail": "This login name is already in use."}
                 ) from exc
             if "assigned_to_id" in name:
                 if args[0].action == "destroy":
@@ -57,14 +69,53 @@ class EmployeeViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Employee.objects.none()
-        rows = Employee.objects.all()
-        if self.action in ["update", "partial_update", "destroy"]:
-            rows = rows.select_for_update(no_key=True)
+        rows = Employee.objects.select_related("user")
+        if self.action in ["update", "partial_update", "destroy", "account"]:
+            rows = rows.select_for_update(no_key=True, of=("self",))
         return rows if is_manager(self.request.user) else rows.filter(user=self.request.user)
 
+    @extend_schema(request=EmployeeSerializer, responses={201: EmployeeCreatedSerializer})
     @atomic_write
     def create(self, request, *args, **kwargs):
-        return super().create(request, *args, **kwargs)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        employee = serializer.save()
+        account = self.provision_account(employee)
+        return Response(
+            {**self.get_serializer(employee).data, "account": account},
+            status=201,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    def provision_account(self, employee):
+        username = f"employee-{employee.pk}"
+        if get_user_model().objects.filter(username=username).exists():
+            raise serializers.ValidationError(
+                {
+                    "detail": "This login name is already in use. Ask an administrator to resolve the conflict."
+                }
+            )
+        password = secrets.token_urlsafe(18)
+        employee.user = get_user_model().objects.create_user(
+            username=username,
+            email=employee.email,
+            first_name=employee.name,
+            password=password,
+        )
+        employee.must_change_password = True
+        employee.save(update_fields=["user", "must_change_password"])
+        return {"username": username, "temporary_password": password}
+
+    @extend_schema(request=None, responses={201: AccountCredentialsSerializer})
+    @action(detail=True, methods=["post"])
+    @atomic_write
+    def account(self, request, *args, **kwargs):
+        employee = self.get_object()
+        if employee.user_id:
+            return Response({"detail": "This employee already has a login account."}, status=409)
+        return Response(
+            self.provision_account(employee), status=201, headers={"Cache-Control": "no-store"}
+        )
 
     @atomic_write
     def update(self, request, *args, **kwargs):
@@ -72,7 +123,12 @@ class EmployeeViewSet(viewsets.ModelViewSet):
 
     @atomic_write
     def destroy(self, request, *args, **kwargs):
-        return super().destroy(request, *args, **kwargs)
+        employee = self.get_object()
+        user = employee.user
+        self.perform_destroy(employee)
+        if user and not (user.is_staff or user.is_superuser or is_manager(user)):
+            get_user_model().objects.filter(pk=user.pk).update(is_active=False)
+        return Response(status=204)
 
 
 class TaskViewSet(viewsets.ModelViewSet):

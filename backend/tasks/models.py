@@ -7,6 +7,7 @@ from django.db.models.functions import Lower, Upper
 class Employee(models.Model):
     name = models.CharField(max_length=120)
     email = models.EmailField(max_length=254)
+    must_change_password = models.BooleanField(default=False)
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         null=True,

@@ -8,10 +8,19 @@ import { MatButtonModule } from '@angular/material/button';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>{{ data.message }}</mat-dialog-content><mat-dialog-actions align="end"
-      ><button mat-button [mat-dialog-close]="false">Cancel</button
-      ><button mat-flat-button [mat-dialog-close]="true">Delete</button></mat-dialog-actions
-    >`,
+      ><button mat-button [mat-dialog-close]="false">{{ data.cancelLabel ?? 'Cancel' }}</button>
+      @if (data.confirmLabel !== null) {
+        <button mat-flat-button [mat-dialog-close]="true">
+          {{ data.confirmLabel ?? 'Delete' }}
+        </button>
+      }
+    </mat-dialog-actions>`,
 })
 export class ConfirmDialog {
-  readonly data = inject<{ title: string; message: string }>(MAT_DIALOG_DATA);
+  readonly data = inject<{
+    title: string;
+    message: string;
+    cancelLabel?: string;
+    confirmLabel?: string | null;
+  }>(MAT_DIALOG_DATA);
 }

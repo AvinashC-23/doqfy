@@ -20,6 +20,7 @@ export interface Session {
   role: 'manager' | 'employee' | 'unassigned';
   employee_id: number | null;
   today: string;
+  must_change_password?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -121,5 +122,12 @@ export class AuthService {
     const returnUrl = this.router.url;
     this.clear();
     void this.router.navigate(['/login'], { queryParams: { returnUrl } });
+  }
+  changePassword(current_password: string, new_password: string) {
+    return this.http.post<void>('/api/auth/change-password/', { current_password, new_password });
+  }
+  passwordChanged() {
+    this.clear();
+    void this.router.navigate(['/login'], { queryParams: { passwordChanged: '1' } });
   }
 }

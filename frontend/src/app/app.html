@@ -12,16 +12,21 @@
       </div>
       <p class="nav-label">WORKSPACE</p>
       <nav aria-label="Main navigation">
-        <a routerLink="/dashboard" routerLinkActive="active"
-          ><span aria-hidden="true">◫</span> Overview</a
-        ><a routerLink="/tasks" routerLinkActive="active"
-          ><span aria-hidden="true">☷</span> Tasks</a
-        >
-        @if (auth.manager) {
-          <a routerLink="/employees" routerLinkActive="active"
-            ><span aria-hidden="true">♧</span> People</a
+        @if (!user.must_change_password) {
+          <a routerLink="/dashboard" routerLinkActive="active"
+            ><span aria-hidden="true">◫</span> Overview</a
+          ><a routerLink="/tasks" routerLinkActive="active"
+            ><span aria-hidden="true">☷</span> Tasks</a
           >
+          @if (auth.manager) {
+            <a routerLink="/employees" routerLinkActive="active"
+              ><span aria-hidden="true">♧</span> People</a
+            >
+          }
         }
+        <a routerLink="/change-password" routerLinkActive="active"
+          ><span aria-hidden="true">⚿</span> Change password</a
+        >
       </nav>
       <div class="sidebar-note">
         <span class="live-dot"></span> A little clarity. A lot of progress.
@@ -32,12 +37,26 @@
         <div>
           <strong>{{ user.name }}</strong><small>{{ user.role }}</small>
         </div>
-        <button mat-button (click)="auth.logout()" aria-label="Sign out">↗</button>
+        <button mat-button (click)="signOut()" aria-label="Sign out">↗</button>
       </div>
     </aside>
     <div class="main-area">
       <header class="topbar">
-        <span>Workspace <span class="slash">/</span> <strong>Task management</strong></span
+        <button
+          mat-button
+          (click)="navigation.back()"
+          [disabled]="!navigation.canGoBack() || unsaved.pending() || user.must_change_password"
+          aria-label="Go back"
+          [title]="
+            navigation.canGoBack()
+              ? 'Return to the previous screen'
+              : 'No previous workspace screen'
+          "
+        >
+          ← Back
+        </button>
+        <span class="workspace-breadcrumb"
+          >Workspace <span class="slash">/</span> <strong>Task management</strong></span
         ><span class="topbar-date"
           >{{ user.today }} <span class="live-dot"></span> Asia/Kolkata</span
         >
@@ -47,5 +66,10 @@
     </div>
   </div>
 } @else {
+  <div class="login-back">
+    <button mat-button disabled aria-label="Go back" title="Sign in to access workspace navigation">
+      ← Back
+    </button>
+  </div>
   <router-outlet />
 }

@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   effect,
   inject,
   input,
@@ -11,18 +10,10 @@ import {
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  catchError,
-  debounceTime,
-  distinctUntilChanged,
-  of,
-  startWith,
-  Subject,
-  switchMap,
-} from 'rxjs';
+import { catchError, of, startWith, Subject, switchMap, timer } from 'rxjs';
 import { EmployeeService, cursorFrom } from '../features/employees/employee.service';
 import { Employee, Page } from '../features/tasks/task.models';
 
@@ -32,30 +23,45 @@ import { Employee, Page } from '../features/tasks/task.models';
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,
-    MatSelectModule,
+    MatAutocompleteModule,
     MatButtonModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="employee-picker">
-    <mat-form-field appearance="outline"
-      ><mat-label>Find employee</mat-label
-      ><input matInput [formControl]="search" placeholder="Search name or email" /></mat-form-field
-    ><mat-form-field appearance="outline" floatLabel="always"
-      ><mat-label>{{ label() }}</mat-label
-      ><mat-select
+    <mat-form-field appearance="outline">
+      <mat-label>{{ label() }}</mat-label>
+      <input
+        matInput
+        [formControl]="search"
+        [matAutocomplete]="suggestions"
         [required]="!allowAll()"
-        [value]="value()"
-        (selectionChange)="selected.emit($event.value)"
-        ><mat-option [value]="null">{{
-          allowAll() ? 'All employees' : 'Select an employee'
-        }}</mat-option>
-        @for (person of choices(); track person.id) {
-          <mat-option [value]="person.id">{{ person.name }}</mat-option>
-        }</mat-select
-      ><mat-hint>{{
-        busy() ? 'Loading employees…' : 'Search to find an employee'
-      }}</mat-hint></mat-form-field
-    >
+        placeholder="Type a name or email"
+        autocomplete="off"
+      />
+      <mat-autocomplete
+        #suggestions="matAutocomplete"
+        [displayWith]="display"
+        (optionSelected)="selected.emit($event.option.value?.id ?? null)"
+      >
+        @if (allowAll()) {
+          <mat-option [value]="null">All employees</mat-option>
+        }
+        @if (busy()) {
+          <mat-option disabled>Loading employees…</mat-option>
+        } @else {
+          @for (person of page()?.results ?? []; track person.id) {
+            <mat-option [value]="person"
+              >{{ person.name }} <small>{{ person.email }}</small></mat-option
+            >
+          } @empty {
+            <mat-option disabled>{{
+              error() ? 'Employees unavailable' : 'No matching employees'
+            }}</mat-option>
+          }
+        }
+      </mat-autocomplete>
+      <mat-hint>Type to search, then select a suggestion.</mat-hint>
+    </mat-form-field>
     @if (error()) {
       <p role="alert" class="field-error">{{ error() }}</p>
     }
@@ -67,8 +73,9 @@ import { Employee, Page } from '../features/tasks/task.models';
           [disabled]="!page()?.previous || busy()"
           (click)="move(page()?.previous ?? null)"
         >
-          Previous employees</button
-        ><button
+          Previous employees
+        </button>
+        <button
           mat-button
           type="button"
           [disabled]="!page()?.next || busy()"
@@ -85,59 +92,60 @@ export class EmployeePicker {
   label = input('Assigned employee');
   allowAll = input(false);
   selected = output<number | null>();
-  search = new FormControl('', { nonNullable: true });
+  search = new FormControl<Employee | string | null>('');
   readonly page = signal<Page<Employee> | null>(null);
   readonly error = signal('');
   readonly busy = signal(false);
   private service = inject(EmployeeService);
-  private selectedPerson = signal<Employee | null>(null);
-  private moveTo = new Subject<string>();
-  readonly choices = computed(() => {
-    const rows = this.page()?.results ?? [];
-    const person = this.selectedPerson();
-    return person && !rows.some((r) => r.id === person.id) ? [person, ...rows] : rows;
-  });
+  private query = new Subject<{ search: string; cursor: string }>();
+  private term = '';
+  readonly display = (person: Employee | string | null) =>
+    typeof person === 'string' ? person : (person?.name ?? '');
+
   constructor() {
-    this.search.valueChanges
+    this.query
       .pipe(
-        startWith(''),
-        debounceTime(300),
-        distinctUntilChanged(),
-        switchMap((search) =>
-          this.moveTo.pipe(
-            startWith(''),
-            switchMap((cursor) => {
-              this.busy.set(true);
-              this.error.set('');
-              return this.service.list(search, cursor).pipe(
-                catchError(() => {
-                  this.error.set('Employees could not be loaded. Try searching again.');
-                  return of(null);
-                }),
-              );
+        startWith({ search: '', cursor: '' }),
+        switchMap(({ search, cursor }) => {
+          this.busy.set(true);
+          this.error.set('');
+          return timer(cursor ? 0 : 250).pipe(
+            switchMap(() => this.service.list(search, cursor)),
+            catchError(() => {
+              this.error.set('Employees could not be loaded. Try searching again.');
+              return of(null);
             }),
-          ),
-        ),
+          );
+        }),
         takeUntilDestroyed(),
       )
       .subscribe((page) => {
         this.page.set(page);
         this.busy.set(false);
       });
+    this.search.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
+      if (typeof value === 'string' || value === null) {
+        this.selected.emit(null);
+        this.term = value ?? '';
+        this.query.next({ search: this.term, cursor: '' });
+      }
+    });
     effect((onCleanup) => {
       const id = this.value();
+      const current = this.search.value;
       if (!id) {
-        this.selectedPerson.set(null);
+        if (current && typeof current !== 'string') this.search.setValue('');
         return;
       }
+      if (typeof current !== 'string' && current?.id === id) return;
       const sub = this.service.get(id).subscribe({
-        next: (person) => this.selectedPerson.set(person),
-        error: () => this.selectedPerson.set(null),
+        next: (person) => this.search.setValue(person, { emitEvent: false }),
+        error: () => this.error.set('The assigned employee could not be loaded.'),
       });
       onCleanup(() => sub.unsubscribe());
     });
   }
   move(url: string | null) {
-    this.moveTo.next(cursorFrom(url));
+    this.query.next({ search: this.term, cursor: cursorFrom(url) });
   }
 }
